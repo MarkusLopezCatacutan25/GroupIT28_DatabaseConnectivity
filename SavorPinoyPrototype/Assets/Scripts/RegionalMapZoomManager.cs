@@ -47,7 +47,10 @@ public sealed class RegionalMapZoomManager : MonoBehaviour
         calabarzonPinBtn.image.color=Color.clear;
         ((RectTransform)calabarzonPinBtn.transform).sizeDelta=new Vector2(230,300);
         if(regionPin){Image pin=PrototypeUI.Panel("PinArtwork",calabarzonPinBtn.transform,0,65,190,150,Color.white);pin.sprite=regionPin;pin.preserveAspect=true;pin.raycastTarget=false;calabarzonPinBtn.targetGraphic=pin;}
-        var pinLabel=calabarzonPinBtn.GetComponentInChildren<TMPro.TMP_Text>();pinLabel.text="CALABARZON";pinLabel.fontSize=21;pinLabel.rectTransform.anchoredPosition=new Vector2(0,-35);pinLabel.rectTransform.sizeDelta=new Vector2(230,40);pinLabel.fontStyle=TMPro.FontStyles.Bold;
+        var pinLabel=calabarzonPinBtn.GetComponentInChildren<TMPro.TMP_Text>();pinLabel.text="CALABARZON";pinLabel.fontSize=26;pinLabel.rectTransform.anchoredPosition=new Vector2(0,-35);pinLabel.rectTransform.sizeDelta=new Vector2(230,44);pinLabel.fontStyle=TMPro.FontStyles.Bold;pinLabel.color=new Color(.42f,.12f,.04f);pinLabel.characterSpacing=4;
+        pinLabel.color=new Color(.36f,.12f,.03f);pinLabel.fontSize=30;pinLabel.rectTransform.sizeDelta=new Vector2(300,50);
+        // Cream halo made of offset copies behind the text: readable on the map without a box.
+        foreach(Vector2 o in new[]{new Vector2(-2.5f,0),new Vector2(2.5f,0),new Vector2(0,2.5f),new Vector2(0,-2.5f),new Vector2(-2,-2),new Vector2(2,2),new Vector2(2,-2),new Vector2(-2,2)}){var halo=Instantiate(pinLabel.gameObject,pinLabel.transform.parent).GetComponent<TMPro.TMP_Text>();halo.name="PinLabelHalo";halo.color=new Color(1f,.96f,.84f);halo.rectTransform.anchoredPosition=pinLabel.rectTransform.anchoredPosition+o;halo.transform.SetSiblingIndex(pinLabel.transform.GetSiblingIndex());}
         KitchenCueGraphic regionGlow=PrototypeUI.Rect("RegionGlow",calabarzonPinBtn.transform,0,-5,230,170).gameObject.AddComponent<KitchenCueGraphic>();regionGlow.color=new Color(1,.86f,.30f);regionGlow.raycastTarget=false;regionGlow.transform.SetAsFirstSibling();regionGlow.enabled=false;
         HoverHighlight pinHover=calabarzonPinBtn.gameObject.AddComponent<HoverHighlight>();Transform pinArt=calabarzonPinBtn.transform.Find("PinArtwork");pinHover.Target=pinArt?(RectTransform)pinArt:null;pinHover.Glow=regionGlow;pinHover.Scale=1.18f;
         right=PrototypeUI.Rect("RightTriviaPanel",split,440,0,880,880);
@@ -102,7 +105,7 @@ public sealed class RegionalMapZoomManager : MonoBehaviour
         backToOverviewBtn.gameObject.SetActive(true);
         cloud.gameObject.SetActive(true);cloudGroup.alpha=0;cloud.SetAsLastSibling();
         yield return Tween(()=>{ },t=>{cloudGroup.alpha=t;cloud.localScale=Vector3.one*Mathf.Lerp(.7f,1.3f,t);map.localScale=Vector3.one*Mathf.Lerp(1,2.2f,t);map.anchoredPosition=Vector2.Lerp(Vector2.zero,focusPosition,t);});
-        if(calabarzonMap){mapImage.sprite=calabarzonMap;map.localScale=Vector3.one;map.anchoredPosition=Vector2.zero;focusPosition=Vector2.zero;}
+        if(calabarzonMap){mapImage.sprite=calabarzonMap;map.localScale=Vector3.one;map.anchoredPosition=Vector2.zero;focusPosition=Vector2.zero;ShowProvincePin(trivia.SelectedProvince);}
         FitMap();
         calabarzonPinBtn.gameObject.SetActive(false);recipe.gameObject.SetActive(true);
         yield return Tween(()=>{},t=>{cloudGroup.alpha=1-t;recipeGroup.alpha=t;recipe.anchoredPosition=new Vector2(Mathf.Lerp(650,525,t),-35);});
@@ -135,7 +138,20 @@ public sealed class RegionalMapZoomManager : MonoBehaviour
         FitMap();if(cloud)cloud.gameObject.SetActive(false);
         recipe.gameObject.SetActive(false);recipeGroup.alpha=0;selectRecipeBtn.interactable=false;
         right.gameObject.SetActive(false);rightGroup.alpha=0;rightGroup.interactable=rightGroup.blocksRaycasts=false;
-        calabarzonPinBtn.gameObject.SetActive(true);calabarzonPinBtn.interactable=true;backToOverviewBtn.gameObject.SetActive(false);
+        calabarzonPinBtn.gameObject.SetActive(true);calabarzonPinBtn.interactable=true;backToOverviewBtn.gameObject.SetActive(false);if(provincePin)provincePin.gameObject.SetActive(false);
+    }
+    private RectTransform provincePin;
+    // Points at the chosen province on the CALABARZON map (positions are fractions of the map art) and bobs up and down.
+    private void ShowProvincePin(string province)
+    {
+        if(!provincePin)
+        {
+            provincePin=PrototypeUI.Rect("ProvincePin",map,0,0,150,190);provincePin.pivot=new Vector2(.5f,0);
+            if(regionPin){Image art=provincePin.gameObject.AddComponent<Image>();art.sprite=regionPin;art.preserveAspect=true;art.raycastTarget=false;}
+            provincePin.gameObject.AddComponent<PinBounce>();
+        }
+        Vector2 at=province=="Quezon"?new Vector2(.70f,.38f):new Vector2(.305f,.43f);
+        provincePin.anchorMin=provincePin.anchorMax=at;provincePin.anchoredPosition=Vector2.zero;provincePin.gameObject.SetActive(true);provincePin.SetAsLastSibling();
     }
     private void FitMap()
     {
@@ -155,4 +171,12 @@ public sealed class RegionalMapZoomManager : MonoBehaviour
         if(selectRecipeBtn)selectRecipeBtn.onClick.RemoveListener(SelectRecipe);
         if(backToOverviewBtn)backToOverviewBtn.onClick.RemoveListener(ResetMapZoom);
     }
+}
+
+// Gentle up-and-down bounce for the province pin.
+public sealed class PinBounce : MonoBehaviour
+{
+    private RectTransform rect;
+    private void Awake(){rect=(RectTransform)transform;}
+    private void Update(){rect.anchoredPosition=new Vector2(0,Mathf.Abs(Mathf.Sin(Time.unscaledTime*3.2f))*30f);}
 }

@@ -36,7 +36,7 @@ public sealed class CookingStageController : MonoBehaviour
         else switch(action)
         {
             case "knife":attempt.ChooseKnife();break;case "spoon":attempt.ChooseWrongTool();break;
-            case "warm":attempt.SetFlame(.6);view.SetFlame(.6f);break;case "stir":attempt.Stir();break;case "plate":attempt.Plate();break;
+            case "warm":view.OpenStove();break;case "stir":attempt.Stir();break;case "plate":attempt.Plate();break;
         }
         Render();
     }

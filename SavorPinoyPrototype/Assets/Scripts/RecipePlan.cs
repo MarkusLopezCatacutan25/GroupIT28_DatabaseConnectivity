@@ -115,4 +115,16 @@ public sealed class RecipePlan
         Gesture("line_llanera","llanera","PREPARE THE LLANERA","Drag the llanera to the station. Brush it with a little oil and line it with banana leaf so the hardinera comes out cleanly.",1,"STATION")});
 
     public static readonly RecipePlan[] All={Batangas,Lomi,Quezon,Hardinera};
+    // Usual time in a real kitchen, shown as extra information. The game runs these steps faster (time compression).
+    public int RealMinutes(bool simmer)
+    {
+        switch(Id)
+        {
+            case "Batangas_AdoboSaDilaw":return simmer?30:5;
+            case "Batangas_Lomi":return simmer?10:5;
+            case "Quezon_PancitHabhab":return simmer?5:5;
+            case "Quezon_Hardinera":return simmer?45:5;
+            default:return simmer?15:5;
+        }
+    }
 }

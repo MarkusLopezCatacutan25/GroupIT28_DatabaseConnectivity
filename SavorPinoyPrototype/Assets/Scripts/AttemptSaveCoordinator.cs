@@ -25,6 +25,7 @@ public sealed class AttemptSaveCoordinator
     public async Task SaveAsync(string id,string name,AttemptRecord record,bool ranked)
     {
         if(disposed||Busy||SaveSucceeded)return;
+        var perfClock=System.Diagnostics.Stopwatch.StartNew();
         LoadedRecord=null;State=AttemptSaveState.Authenticating;Message="Signing in with Firebase...";Notify();
         try
         {
@@ -43,6 +44,7 @@ public sealed class AttemptSaveCoordinator
             if(disposed)return;State=AttemptSaveState.Error;
             Message="Could not confirm the Firebase save. "+Friendly(error)+" Retry keeps the same attempt ID.";
         }
+        PerfProbe.Save(perfClock.Elapsed.TotalSeconds,State.ToString());
         Notify();
     }
     public void Dispose(){disposed=true;Changed=null;}

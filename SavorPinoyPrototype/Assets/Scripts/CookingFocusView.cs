@@ -46,8 +46,8 @@ public sealed class CookingFocusView : MonoBehaviour
         heat=PrototypeUI.HeatSlider(overlay,0,-300,840);heat.onValueChanged.AddListener(v=>flame(v));
         PrototypeUI.Button("CloseCookingFocus",overlay,"Back to kitchen",-650,300,350,70,Close);
         heatPlates=PrototypeUI.Rect("HeatPlates",overlay,0,0,1800,1000);
-        PrototypeUI.Panel("HeatGuidePlate",heatPlates,-565,-205,560,250,new Color(.16f,.08f,.035f,.92f)).raycastTarget=false;
-        PrototypeUI.Panel("HeatReadoutPlate",heatPlates,575,-235,520,150,new Color(.16f,.08f,.035f,.92f)).raycastTarget=false;
+        PrototypeUI.Panel("HeatGuidePlate",heatPlates,-735,-195,320,320,new Color(.16f,.08f,.035f,.92f)).raycastTarget=false;
+        PrototypeUI.Panel("HeatReadoutPlate",heatPlates,735,-235,320,180,new Color(.16f,.08f,.035f,.92f)).raycastTarget=false;
         heatPlates.SetSiblingIndex(heading.transform.GetSiblingIndex());
         // The knob sits on the stove's own front panel: OFF at the top, HIGH when turned all the way down.
         knobGroup=PrototypeUI.Rect("StoveKnobGroup",overlay,8,-240,260,260);
@@ -82,10 +82,11 @@ container.color=CookingVesselPresentation.VesselTint(model);
         if(laidOut&&heatLayout==heatView)return;laidOut=true;heatLayout=heatView;
         if(heatView)
         {
-            Place(stove.rectTransform,0,30,1300,778);Place(container.rectTransform,9,285,520,349);
-            Place(bubbles.rectTransform,9,337,257,92);Place(steam.rectTransform,9,407,150,95);flameGraphic.Size=.85f;
-            Place(heading.rectTransform,-565,-120,520,60);heading.fontSize=30;Place(hint.rectTransform,-565,-235,520,170);hint.fontSize=23;
-            Place(progress.rectTransform,575,-235,500,120);progress.fontSize=30;
+            Place(stove.rectTransform,0,-40,1150,688);Place(container.rectTransform,8,186,460,309);
+            Place(bubbles.rectTransform,8,232,227,81);Place(steam.rectTransform,8,294,133,84);flameGraphic.Size=.78f;
+            knobGroup.anchoredPosition=new Vector2(7,-279);knobGroup.localScale=Vector3.one*.885f;
+            Place(heading.rectTransform,-735,-95,300,70);heading.fontSize=26;Place(hint.rectTransform,-735,-235,300,210);hint.fontSize=20;
+            Place(progress.rectTransform,735,-235,300,150);progress.fontSize=25;
         }
         else
         {
@@ -101,9 +102,10 @@ container.color=CookingVesselPresentation.VesselTint(model);
     {
         RectTransform v=container.rectTransform;float baseY=art.VesselBase(container),width=art.VesselWidth(container);
         float height=container.sprite?Mathf.Min(v.sizeDelta.y,v.sizeDelta.x*container.sprite.rect.height/container.sprite.rect.width):v.sizeDelta.y;
-        Place(flameGraphic.rectTransform,v.anchoredPosition.x,baseY+4,width*.62f,heatLayout?60:70);
-        float interior=model!=null&&model.Recipe.UsesWok?.60f:.70f;
-        contents.Place(v.anchoredPosition.x,baseY+height*interior,width*.56f,height*.34f);
+        Place(flameGraphic.rectTransform,v.anchoredPosition.x,baseY+18,width*.5f,heatLayout?50:58);
+        float interior=model!=null&&model.Recipe.UsesWok?.50f:.64f;
+        contents.Place(v.anchoredPosition.x,baseY+height*interior,width*.46f,height*.30f);
+        Place(drop,v.anchoredPosition.x,baseY+height*interior,width*.66f,height*.40f);
     }
     private static void Place(RectTransform target,float x,float y,float w,float h){target.anchoredPosition=new Vector2(x,y);target.sizeDelta=new Vector2(w,h);}
     public void OpenHeat(){if(!interactive||Busy)return;heatMode=true;overlay.gameObject.SetActive(true);heat.gameObject.SetActive(false);drop.gameObject.SetActive(false);lid.gameObject.SetActive(false);Render(model,interactive);}

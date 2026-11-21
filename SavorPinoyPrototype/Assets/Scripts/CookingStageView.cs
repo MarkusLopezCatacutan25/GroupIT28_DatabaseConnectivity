@@ -49,6 +49,7 @@ public sealed class CookingStageView : MonoBehaviour
 
     private TMP_Text closeupTitle, clockLabel, modeNote;
     private Button startCooking;
+    private KitchenCueGraphic stoveGlow;
     private readonly KitchenCueGraphic[] ingredientHalos=new KitchenCueGraphic[4];
     private readonly TMP_Text[] ingredientLabels=new TMP_Text[4];
     private string[] pantryIds;
@@ -74,14 +75,17 @@ public sealed class CookingStageView : MonoBehaviour
     public void SetModeFeedback(string message){modeNote.text=message;}
     public void SetIdentity(string uid){identityText.text=string.IsNullOrEmpty(uid)?"Your guest profile is connecting...":"Chef: "+(ChefAccessSession.DisplayName??"Chef")+" / guest profile ready";}
     public void SetFlame(float value){flame.SetValueWithoutNotify(value);}
-    public void ShowMode(bool value){modePanel.gameObject.SetActive(value);}
-    public void ShowPause(bool value){chopping.CancelStroke();preparationView.Cancel();focusView.Cancel();pausePanel.gameObject.SetActive(value);}
+    public void ShowMode(bool value){modePanel.gameObject.SetActive(value);if(value)pausePanel.gameObject.SetActive(false);}
+    public void OpenStove(){focusView.OpenHeat();}
+    public void ShowPause(bool value){chopping.CancelStroke();preparationView.Cancel();focusView.Cancel();pausePanel.gameObject.SetActive(value&&!modePanel.gameObject.activeSelf);}
     public void ShowTerminal(){pausePanel.gameObject.SetActive(false);flame.SetValueWithoutNotify(0);}
     public void FitIfNeeded(){if(lastSafe!=Screen.safeArea||lastSize!=new Vector2Int(Screen.width,Screen.height))Fit();}
     public void Initialize(CookingAttempt model,TMP_FontAsset font){attempt=model;fontAsset=font;PrototypeUI.Font=font;BuildView();Fit();}
     public void ApplyTextStyle(Transform parent){foreach(TMP_Text text in parent.GetComponentsInChildren<TMP_Text>(true))text.fontSharedMaterial=readableText;}
     private static readonly Color Parchment=new Color(1,.94f,.78f);
     private static readonly Color Wood=new Color(.24f,.115f,.055f);
+    private static readonly Color HeaderCream=new Color(1f,.95f,.84f);
+    private RectTransform headerStrip,footerStrip;
     public TMP_Text Label(string name,Transform parent,string value,float x,float y,float w,float h,int size=28)
     {
         PrototypeUI.Panel(name+"Shadow",parent,x,y-3,w+8,h+6,new Color(.12f,.065f,.03f,.8f)).raycastTarget=false;
@@ -105,43 +109,45 @@ public sealed class CookingStageView : MonoBehaviour
         Canvas canvas=go.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;
         CanvasScaler scaler=go.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1920,1080);scaler.matchWidthOrHeight=.5f;
         Image backdrop=PrototypeUI.Panel("KitchenBackdrop",canvas.transform,0,0,1920,1080,Wood);backdrop.rectTransform.anchorMin=Vector2.zero;backdrop.rectTransform.anchorMax=Vector2.one;backdrop.rectTransform.sizeDelta=Vector2.zero;backdrop.raycastTarget=false;
-        safe=PrototypeUI.Rect("SafeAreaRoot",canvas.transform,0,0,0,0);design=PrototypeUI.Rect("KitchenDesign",safe,0,0,1800,1000);
+        backdrop.sprite=art.Environment;backdrop.color=new Color(.55f,.45f,.38f);backdrop.rectTransform.anchorMin=backdrop.rectTransform.anchorMax=new Vector2(.5f,.5f);var env=backdrop.gameObject.AddComponent<AspectRatioFitter>();env.aspectMode=AspectRatioFitter.AspectMode.EnvelopeParent;env.aspectRatio=1.8f;
+        safe=PrototypeUI.Rect("SafeAreaRoot",canvas.transform,0,0,0,0);headerStrip=PrototypeUI.Panel("HeaderStrip",safe,0,0,6000,10,HeaderCream).rectTransform;headerStrip.GetComponent<Image>().raycastTarget=false;footerStrip=PrototypeUI.Panel("FooterStrip",safe,0,0,6000,10,HeaderCream).rectTransform;footerStrip.GetComponent<Image>().raycastTarget=false;
+        design=PrototypeUI.Rect("KitchenDesign",safe,0,0,1800,1000);
         kitchenScene=PrototypeUI.Rect("KitchenStations",design,0,0,1800,1000);
         art.Draw("StoryboardKitchen",kitchenScene,art.Environment,0,0,1800,1000,false);
-        Label("PrepStation",kitchenScene,"PREP STATION",-425,-330,470,65,32);
-        Label("CookingStation",kitchenScene,"COOKING STATION",405,-390,470,60,28);
+        Label("PrepStation",kitchenScene,"PREP STATION",-425,-330,470,65,32).transform.parent.Find("PrepStation").gameObject.SetActive(false);Bare(kitchenScene,"PrepStation");
+        Label("CookingStation",kitchenScene,"COOKING STATION",405,-390,470,60,28).gameObject.SetActive(false);Bare(kitchenScene,"CookingStation");
         Label("RecipeHeading",kitchenScene,"HERITAGE RECIPE",735,342,270,65,27);
         var recipeCard=PrototypeUI.Rect("RecipeCard",kitchenScene,735,145,255,325);
         recipeCard.gameObject.AddComponent<RecipeCardFrameGraphic>().raycastTarget=false;
         art.Draw("RecipeGoal",recipeCard,art.DishSprite(recipePlan),0,35,230,185);
         var dishName=PrototypeUI.Text("RecipeDishName",recipeCard,recipePlan.Dish,0,-100,225,85,24);dishName.color=Wood;dishName.fontStyle=FontStyles.Bold;
         Label("RecipeRegion",kitchenScene,recipePlan.Province+" / CALABARZON",735,-45,280,45,20);
-        pantryButtons=new Button[4];float[] px={-590,-370,-150,-150},py={75,75,-160,75};
+        pantryButtons=new Button[4];float[] px={-500,-345,-190,-35},py={75,75,75,75};
         string[] labels=Array.ConvertAll(pantryIds,RecipePlan.Name);
         for(int i=0;i<4;i++)
         {
-            int index=i;string id=pantryIds[i];float w=i==2?205:155,h=120;
-            pantryButtons[i]=PrototypeUI.Button("Gather_"+id,kitchenScene,"",px[i],py[i],w+40,h+55,()=>{ActionRequested?.Invoke("gather:"+id);});
+            int index=i;string id=pantryIds[i];float w=148,h=110;
+            pantryButtons[i]=PrototypeUI.Button("Gather_"+id,kitchenScene,"",px[i],py[i],w+14,h+55,()=>{ActionRequested?.Invoke("gather:"+id);});
             pantryButtons[i].image.color=Color.clear;pantryButtons[i].transition=Selectable.Transition.None;
             ingredientHalos[i]=Halo("Halo_"+id,pantryButtons[i].transform,0,0,w+25,h+28);
             art.Draw("Ingredient_"+id,pantryButtons[i].transform,art.IngredientSprite(id,false),0,5,w,h);
-            ingredientLabels[i]=Label("Label_"+id,pantryButtons[i].transform,labels[i],0,-h*.5f-25,w+45,42,21);
+            ingredientLabels[i]=Label("Label_"+id,pantryButtons[i].transform,labels[i],0,-h*.5f-25,w+12,42,20);
         }
-        var overviewBoard=art.Draw("OverviewBoard",kitchenScene,art.Slice("board"),-515,-140,420,210);
+        var overviewBoard=art.Draw("OverviewBoard",kitchenScene,art.Slice("board"),-400,-140,400,205);
         preparedTray=PrototypeUI.Rect("PreparedTray",overviewBoard.transform,0,0,350,100);
         art.Draw("PreparedFirst",preparedTray,art.IngredientSprite(pantryIds[0],true),-100,0,150,100);art.Draw("PreparedSecond",preparedTray,art.IngredientSprite(pantryIds[1],true),30,0,150,100);
-        knifeButton=PrototypeUI.Button("Knife",kitchenScene,"",-515,-130,400,175,()=>{ActionRequested?.Invoke("knife");});knifeButton.image.color=Color.clear;knifeButton.transition=Selectable.Transition.None;
+        knifeButton=PrototypeUI.Button("Knife",kitchenScene,"",-400,-130,380,175,()=>{ActionRequested?.Invoke("knife");});knifeButton.image.color=Color.clear;knifeButton.transition=Selectable.Transition.None;
         art.Draw("KnifeOnBoard",knifeButton.transform,art.Knife,0,0,300,150);
-        Label("KnifeLabel",knifeButton.transform,"KNIFE / Tap to prepare",0,-115,350,48,23);
+        Label("KnifeLabel",knifeButton.transform,"KNIFE",0,-115,160,44,23);
         var knifeDrag=knifeButton.gameObject.AddComponent<KnifeTool>();knifeDrag.Board=overviewBoard.rectTransform;knifeDrag.CanSelect=()=>!paused&&!choosingMode&&attempt.Phase==CookingPhase.Gather;knifeDrag.Selected=()=>{ActionRequested?.Invoke("knife");};
-        spoonButton=ActionButton("Spoon",kitchenScene,"Spoon",-750,-330,130,60,()=>{ActionRequested?.Invoke("spoon");});
-        potBody=art.Draw("PotBody",kitchenScene,art.Slice("pot"),330,10,370,285);
-        potContents=art.Draw("OverviewPotContents",kitchenScene,null,330,60,190,90);potContents.gameObject.SetActive(false);potFood=new VesselContents(kitchenScene,"OverviewVesselContents",art,330,60,190,90);
-        steam=PrototypeUI.Rect("Steam",kitchenScene,330,125,120,100).gameObject.AddComponent<KitchenCueGraphic>();steam.Steam=true;steam.raycastTarget=false;
-        bubbles=PrototypeUI.Rect("SimmerBubbles",kitchenScene,330,65,170,70).gameObject.AddComponent<KitchenCueGraphic>();bubbles.Boiling=true;bubbles.raycastTarget=false;
+        spoonButton=ActionButton("Spoon",kitchenScene,"Spoon",-560,-330,130,60,()=>{ActionRequested?.Invoke("spoon");});
+        potBody=art.Draw("PotBody",kitchenScene,art.Slice("pot"),345,40,370,285);
+        potContents=art.Draw("OverviewPotContents",kitchenScene,null,345,90,190,90);potContents.gameObject.SetActive(false);potFood=new VesselContents(kitchenScene,"OverviewVesselContents",art,345,90,190,90);
+        steam=PrototypeUI.Rect("Steam",kitchenScene,345,155,120,100).gameObject.AddComponent<KitchenCueGraphic>();steam.Steam=true;steam.raycastTarget=false;
+        bubbles=PrototypeUI.Rect("SimmerBubbles",kitchenScene,345,95,170,70).gameObject.AddComponent<KitchenCueGraphic>();bubbles.Boiling=true;bubbles.raycastTarget=false;
         flameVisual=PrototypeUI.Panel("Flame",kitchenScene,330,-90,135,12,new Color(1,.48f,.12f));flameVisual.raycastTarget=false;flameVisual.transform.SetSiblingIndex(potBody.transform.GetSiblingIndex());flameVisual.enabled=false;
         stoveFlame=PrototypeUI.Rect("StoveFlame",kitchenScene,330,-128,230,60).gameObject.AddComponent<StoveFlameGraphic>();stoveFlame.Size=.6f;stoveFlame.raycastTarget=false;stoveFlame.transform.SetSiblingIndex(potBody.transform.GetSiblingIndex());
-        heatGroup=PrototypeUI.Rect("HeatGroup",kitchenScene,330,210,380,75);heatText=Label("Heat",heatGroup,"",0,0,380,75,25);
+        heatGroup=PrototypeUI.Rect("HeatGroup",kitchenScene,345,235,380,75);heatText=Label("Heat",heatGroup,"",0,0,380,75,25);
         potText=Label("PotState",kitchenScene,"",330,-165,405,70,25);
         stoveControls=PrototypeUI.Rect("StoveControls",kitchenScene,0,0,1800,1000);
         flame=PrototypeUI.HeatSlider(stoveControls,350,-225,360);
@@ -162,10 +168,11 @@ public sealed class CookingStageView : MonoBehaviour
             drag.Begin=()=>focusView.BeginIngredient(id);drag.End=(ok,point)=>focusView.EndIngredient(id,ok,point);
         }
         adjustHeat=ActionButton("AdjustHeat",kitchenScene,"Adjust heat / zoom",350,-225,400,80,()=>focusView.OpenHeat());
-        inspectPot=ActionButton("InspectContainer",kitchenScene,"Inspect cooking",330,10,365,235,()=>focusView.OpenHeat());inspectPot.image.color=Color.clear;inspectPot.GetComponentInChildren<TMP_Text>().text="";
+        stoveGlow=Halo("StoveGlow",kitchenScene,400,-15,560,330);stoveGlow.gameObject.AddComponent<GlowPulse>();stoveGlow.gameObject.SetActive(false);
+        inspectPot=ActionButton("InspectContainer",kitchenScene,"Inspect cooking",400,-15,540,320,()=>focusView.OpenHeat());inspectPot.image.color=Color.clear;inspectPot.GetComponentInChildren<TMP_Text>().text="";
         stirButton=ActionButton("Stir",kitchenScene,"Stir",205,-315,185,65,()=>{ActionRequested?.Invoke("stir");});
         plateButton=ActionButton("Plate",kitchenScene,"Plate dish",480,-315,250,65,()=>{ActionRequested?.Invoke("plate");});
-        startCooking=ActionButton("StartCooking",kitchenScene,"Start cooking",-415,-240,420,75,()=>{ActionRequested?.Invoke("warm");});
+        startCooking=ActionButton("StartCooking",kitchenScene,"Turn on the stove",-415,-240,420,75,()=>{ActionRequested?.Invoke("warm");});
         plate=PrototypeUI.Rect("ServingPlate",kitchenScene,540,-330,230,96).gameObject.AddComponent<PlateGraphic>();plate.raycastTarget=false;plateRect=plate.rectTransform;
         platedFood=art.Draw("PlatedFood",plateRect,art.DishSprite(recipePlan),0,14,170,90);platedFood.gameObject.SetActive(false);
         Label("PlateLabel",kitchenScene,"PLATE",540,-400,150,36,18);
@@ -204,17 +211,21 @@ public sealed class CookingStageView : MonoBehaviour
         traceHint=Label("TraceHint",closeupScene,"",0,-385,1220,50,26);
         // One header bar and one footer bar hold the status text, instead of a separate plank per label.
         PrototypeUI.Panel("HeaderBarEdge",design,0,436,1800,132,new Color(.93f,.74f,.38f)).raycastTarget=false;
-        PrototypeUI.Panel("HeaderBar",design,0,439,1800,126,Wood).raycastTarget=false;
+        PrototypeUI.Panel("HeaderBar",design,0,439,1800,126,HeaderCream).raycastTarget=false;
         PrototypeUI.Panel("FooterBarEdge",design,0,-461,1800,82,new Color(.93f,.74f,.38f)).raycastTarget=false;
-        PrototypeUI.Panel("FooterBar",design,0,-464,1800,76,Wood).raycastTarget=false;
+        PrototypeUI.Panel("FooterBar",design,0,-464,1800,76,HeaderCream).raycastTarget=false;
         Label("KitchenBrand",design,"SAVORPINOY",-640,450,450,70,40);
         phaseText=Label("Phase",design,"",0,452,560,70,34);
         clockLabel=Label("ClockLabel",design,"",470,476,300,36,19);
         timerText=Label("Timer",design,"",470,430,300,62,42);
         identityText=Label("AuthenticatedUid",design,"Your guest profile is connecting...",-640,402,460,34,18);
-        ActionButton("PauseButton",design,"Pause",770,438,170,80,()=>ActionRequested?.Invoke("pause"));
+        var pauseButton=ActionButton("PauseButton",design,"",800,438,96,80,()=>ActionRequested?.Invoke("pause"));
+        PrototypeUI.Panel("PauseBarLeft",pauseButton.transform,-12,0,14,40,Wood).raycastTarget=false;PrototypeUI.Panel("PauseBarRight",pauseButton.transform,12,0,14,40,Wood).raycastTarget=false;
         objectiveText=Label("Objective",design,"",0,-464,1740,70,30);
         foreach(string plank in new[]{"KitchenBrand","Phase","ClockLabel","Timer","AuthenticatedUid","Objective"})Bare(design,plank);
+        foreach(TMP_Text t in new[]{phaseText,clockLabel,timerText,identityText,objectiveText})t.color=Wood;
+        var brand=design.Find("KitchenBrand");if(brand)brand.gameObject.SetActive(false);identityText.gameObject.SetActive(false);clockLabel.gameObject.SetActive(false);
+        phaseText.rectTransform.anchoredPosition=new Vector2(0,440);phaseText.fontSize=38;timerText.rectTransform.anchoredPosition=new Vector2(560,440);
         // The lesson title sits on the parchment lesson card; cut progress and the drag hint now live in the footer.
         Bare(closeupScene,"CloseupTitle");Bare(closeupScene,"CutProgress");Bare(closeupScene,"TraceHint");
         ingredientText.gameObject.SetActive(false);traceHint.gameObject.SetActive(false);
@@ -225,23 +236,30 @@ public sealed class CookingStageView : MonoBehaviour
         BuildWrongCard();
         focusView.transform.SetAsLastSibling();BuildPause();BuildMode();
         coach=new TutorialCoach(design,(n,parent,label,x,y,w,h,act)=>ActionButton(n,parent,label,x,y,w,h,act));
-        steps=new RecipeStepsPanel(safe,recipePlan);steps.Toggled+=Fit;
+        steps=new RecipeStepsPanel(safe,recipePlan);steps.Toggled+=Fit;pausePanel.SetAsLastSibling();
         readableText=new Material(fontAsset.material);readableText.SetFloat("_OutlineWidth",0);readableText.SetFloat("_FaceDilate",0);readableText.DisableKeyword("UNDERLAY_ON");
         foreach(TMP_Text text in design.GetComponentsInChildren<TMP_Text>(true))text.fontSharedMaterial=readableText;
     }
     private void BuildMode()
     {
-        modePanel=PrototypeUI.Panel("ChooseLearningMode",design,0,0,1800,1000,new Color(.12f,.06f,.025f,.90f)).rectTransform;
+        modePanel=PrototypeUI.Panel("ChooseLearningMode",design,0,0,1800,1000,new Color(.16f,.08f,.035f,1f)).rectTransform;
         PrototypeUI.Panel("WelcomeBorderOuter",modePanel,0,330,1290,150,new Color(.93f,.74f,.38f)).raycastTarget=false;
         PrototypeUI.Panel("WelcomeBorderInner",modePanel,0,330,1270,130,new Color(.20f,.10f,.04f)).raycastTarget=false;
         Label("Welcome",modePanel,"LET'S MAKE "+recipePlan.Dish.ToUpperInvariant(),0,330,1200,100,46);
-        TMP_Text intro=PrototypeUI.Text("ModeIntro",modePanel,"Choose how you want to play. New here? Pick Guided practice: it shows tips and a moving hand for every step.",0,235,1380,70,28);intro.color=Parchment;
-        startingAlias=PrototypeUI.Input("StartingChefAlias",modePanel,0,135,650,70);startingAlias.text=ChefAccessSession.DisplayName??PlayerPrefs.GetString("SavorPinoy.ChefAlias","Chef");startingAlias.interactable=false;
-        ActionButton("GuidedPractice",modePanel,"Guided practice",-345,-5,600,105,()=>ModeRequested?.Invoke(false));
-        ActionButton("TimedChallenge",modePanel,"Timed challenge",345,-5,600,105,()=>ModeRequested?.Invoke(true));
-        var practice=PrototypeUI.Text("PracticeInfo",modePanel,"BEST FOR BEGINNERS\nNo time limit.\nLearn each step at your own pace.",-345,-160,590,200,29);practice.color=Parchment;
-        var challenge=PrototypeUI.Text("ChallengeInfo",modePanel,"FOR A CHALLENGE\n4 minutes to prepare, then a cooking countdown.\nYour score is ranked.",345,-160,590,200,29);challenge.color=Parchment;
-        modeNote=PrototypeUI.Text("ModeNote",modePanel,"Your trivia reward is kept in both modes. Only Timed challenge scores are ranked.",0,-345,1450,100,25);modeNote.color=Parchment;
+        TMP_Text intro=PrototypeUI.Text("ModeIntro",modePanel,"Choose how you want to play. New here? Pick Guided practice: it shows tips and a moving hand for every step.",0,212,1220,64,26);intro.color=Parchment;intro.enableAutoSizing=true;intro.fontSizeMin=18;intro.fontSizeMax=26;
+        startingAlias=PrototypeUI.Input("StartingChefAlias",modePanel,0,138,520,58);startingAlias.text=ChefAccessSession.DisplayName??PlayerPrefs.GetString("SavorPinoy.ChefAlias","Chef");startingAlias.interactable=false;
+        ModeCard(-345,new Color(.18f,.55f,.25f));ModeCard(345,new Color(.75f,.22f,.12f));
+        ActionButton("GuidedPractice",modePanel,"Guided practice",-345,-30,560,100,()=>ModeRequested?.Invoke(false));
+        ActionButton("TimedChallenge",modePanel,"Timed challenge",345,-30,560,100,()=>ModeRequested?.Invoke(true));
+        var practice=PrototypeUI.Text("PracticeInfo",modePanel,"BEST FOR BEGINNERS\nNo time limit.\nLearn each step at your own pace.",-345,-190,560,170,28);practice.color=Wood;practice.fontStyle=FontStyles.Bold;
+        var challenge=PrototypeUI.Text("ChallengeInfo",modePanel,"FOR A CHALLENGE\n4 minutes to prepare, then a cooking countdown.\nYour score is ranked.",345,-190,560,170,28);challenge.color=Wood;challenge.fontStyle=FontStyles.Bold;
+        modeNote=PrototypeUI.Text("ModeNote",modePanel,"Your trivia reward is kept in both modes. Only Timed challenge scores are ranked.",0,-375,1450,60,25);modeNote.color=Parchment;
+    }
+    private void ModeCard(float x,Color accent)
+    {
+        PrototypeUI.Panel("ModeCardEdge",modePanel,x,-125,640,400,new Color(.93f,.74f,.38f)).raycastTarget=false;
+        PrototypeUI.Panel("ModeCard",modePanel,x,-125,622,382,new Color(1f,.95f,.84f)).raycastTarget=false;
+        PrototypeUI.Panel("ModeCardAccent",modePanel,x,59,622,14,accent).raycastTarget=false;
     }
     private void BuildWrongCard()
     {
@@ -261,11 +279,10 @@ public sealed class CookingStageView : MonoBehaviour
     private void Panel(string name,float x,float y,float w,float h){PrototypeUI.Panel(name,design,x,y,w,h,new Color(.97f,.91f,.77f)).raycastTarget=false;}
     private void BuildPause()
     {
-        pausePanel=PrototypeUI.Panel("PauseOverlay",design,0,0,1760,960,new Color(.12f,.06f,.025f,.94f)).rectTransform;
-        PrototypeUI.Panel("PauseCardBorder",pausePanel,0,-40,1160,640,new Color(.93f,.74f,.38f)).raycastTarget=false;
-        PrototypeUI.Panel("PauseCard",pausePanel,0,-40,1140,620,new Color(.20f,.10f,.04f)).raycastTarget=false;
-        Label("PausedTitle",pausePanel,"GAME PAUSED",0,170,700,100,56);
-        Label("PauseInfo",pausePanel,"Take your time. Leaving for the main menu ends this attempt.",0,40,1000,100,30);
+        pausePanel=PrototypeUI.Panel("PauseOverlay",safe,0,0,8000,8000,new Color(.08f,.04f,.02f,.72f)).rectTransform;
+        PrototypeUI.Panel("PauseCard",pausePanel,0,-30,900,600,new Color(1f,.95f,.84f)).raycastTarget=false;
+        var pauseTitle=PrototypeUI.Text("PausedTitle",pausePanel,"GAME PAUSED",0,170,800,90,54);pauseTitle.color=Wood;pauseTitle.fontStyle=FontStyles.Bold;
+        var pauseInfo=PrototypeUI.Text("PauseInfo",pausePanel,"Take your time. Leaving for the main menu ends this attempt.",0,80,800,80,26);pauseInfo.color=new Color(.40f,.25f,.12f);
         ActionButton("Resume",pausePanel,"Resume",0,-70,520,84,()=>ActionRequested?.Invoke("resume"));
         ActionButton("LeaveStage",pausePanel,"Leave to main menu",0,-170,520,84,()=>ActionRequested?.Invoke("exit"));
         ActionButton("ShowTipsAgain",pausePanel,"Show tips again",0,-270,520,84,()=>{TutorialCoach.ResetAll();ActionRequested?.Invoke("resume");});pausePanel.gameObject.SetActive(false);
@@ -274,9 +291,10 @@ public sealed class CookingStageView : MonoBehaviour
     {
         if(!safe || Screen.width<=0 || Screen.height<=0)return;Rect area=Screen.safeArea;lastSafe=area;lastSize=new Vector2Int(Screen.width,Screen.height);
         safe.anchorMin=new Vector2(area.x/Screen.width,area.y/Screen.height);safe.anchorMax=new Vector2(area.xMax/Screen.width,area.yMax/Screen.height);safe.offsetMin=safe.offsetMax=Vector2.zero;
-        Canvas.ForceUpdateCanvases();float side=steps!=null?steps.Width:0;
+        Canvas.ForceUpdateCanvases();float side=0;
         design.anchoredPosition=new Vector2(side*.5f,0);
         design.localScale=Vector3.one*Mathf.Max(.1f,Mathf.Min((safe.rect.width-side-24)/1800,(safe.rect.height-24)/1000));
+        float s=design.localScale.x;pausePanel.localScale=design.localScale;headerStrip.anchoredPosition=new Vector2(0,439*s);headerStrip.sizeDelta=new Vector2(6000,126*s);footerStrip.anchoredPosition=new Vector2(0,-464*s);footerStrip.sizeDelta=new Vector2(6000,76*s);
     }
     public void Render(CookingAttempt model,bool isPaused,bool selecting)
     {
@@ -286,7 +304,7 @@ public sealed class CookingStageView : MonoBehaviour
         clockLabel.text=attempt.TimedChallenge?(preparing?"PREP TIME LEFT":"COOK TIME LEFT"):"ACTIVE TIME / PRACTICE";
         timerText.text=attempt.TimedChallenge?Clock(preparing?attempt.Remaining:attempt.CookingRemaining):Stopwatch(attempt.Elapsed);
         phaseText.text=attempt.Terminal?"REVIEW YOUR DISH":preparing?(cutting?"2 / PREPARE":"1 / GATHER"):"3 / COOK";
-        objectiveText.text=attempt.Phase==CookingPhase.Gather?"Gather the highlighted ingredients, then choose Knife.":attempt.Phase==CookingPhase.Chop?(attempt.Preparation.Current!=null&&attempt.Preparation.Current.IsCut?"Touch START, then drag down to FINISH.   |   Cuts "+attempt.Cuts+" / "+attempt.Preparation.RequiredCuts:"Drag the highlighted item to its target."):attempt.Phase==CookingPhase.HeatPot?"Tap Start cooking to warm the cooking container.":attempt.Phase==CookingPhase.Plate?(attempt.Flame>.01?"Turn the flame OFF with Adjust heat.":"Drag the sandok onto the plate to serve."):attempt.NeedsStir?"Move the sandok around over the "+recipePlan.Container.ToLowerInvariant()+" to stir.":attempt.Phase==CookingPhase.Simmer?recipePlan.SimmerHint:attempt.ExpectedIngredient!=null&&attempt.Phase!=CookingPhase.Sear?"Drag "+RecipePlan.Name(attempt.ExpectedIngredient)+" into the "+recipePlan.Container.ToLowerInvariant()+".":Objective(attempt.Phase);
+        objectiveText.text=attempt.Phase==CookingPhase.Gather?"Gather the highlighted ingredients, then choose Knife.":attempt.Phase==CookingPhase.Chop?(attempt.Preparation.Current!=null&&attempt.Preparation.Current.IsCut?"Touch START, then drag down to FINISH.   |   Cuts "+attempt.Cuts+" / "+attempt.Preparation.RequiredCuts:"Drag the highlighted item to its target."):attempt.Phase==CookingPhase.HeatPot?"Tap the glowing stove, then turn the knob to MEDIUM.":attempt.Phase==CookingPhase.Plate?(attempt.Flame>.01?"Turn the flame OFF with Adjust heat.":"Drag the sandok onto the plate to serve."):attempt.NeedsStir?"Move the sandok around over the "+recipePlan.Container.ToLowerInvariant()+" to stir.":attempt.Phase==CookingPhase.Simmer?recipePlan.SimmerHint:attempt.ExpectedIngredient!=null&&attempt.Phase!=CookingPhase.Sear?"Drag "+RecipePlan.Name(attempt.ExpectedIngredient)+" into the "+recipePlan.Container.ToLowerInvariant()+".":Objective(attempt.Phase);
         if(lastMessage!=attempt.Message){lastMessage=attempt.Message;feedbackUntil=Time.unscaledTime+3;feedbackText.text=attempt.Message;}
         bool showFeedback=Time.unscaledTime<feedbackUntil && (attempt.Mistakes>0 || cutting&&attempt.Cuts>0);
         feedbackGroup.gameObject.SetActive(showFeedback&&!cutting);
@@ -311,22 +329,22 @@ public sealed class CookingStageView : MonoBehaviour
             else{int col=i%5,row=i/5;dragItems[i].anchoredPosition=new Vector2(-770+col*140,40-row*190);dragItems[i].sizeDelta=new Vector2(120,90);}
             float labelY=-dragItems[i].sizeDelta.y*.5f-21;foreach(RectTransform child in dragItems[i])if(child.name.StartsWith("DragLabel_",StringComparison.Ordinal))child.anchoredPosition=new Vector2(0,labelY-(child.name.EndsWith("Shadow",StringComparison.Ordinal)?3:0));
         }
-        focusView.Render(attempt,canCook);adjustHeat.gameObject.SetActive(!preparing);adjustHeat.interactable=canCook;inspectPot.interactable=canCook;
+        focusView.Render(attempt,canCook);adjustHeat.gameObject.SetActive(false);adjustHeat.interactable=canCook;inspectPot.interactable=canCook;
         preparationView.Render(attempt,!paused&&!choosingMode&&cutting);
-        startCooking.gameObject.SetActive(attempt.Phase==CookingPhase.HeatPot);startCooking.interactable=canCook;
+        startCooking.gameObject.SetActive(false);stoveGlow.gameObject.SetActive(canCook&&(attempt.Phase==CookingPhase.HeatPot||attempt.Heat>85||(attempt.Phase==CookingPhase.Plate&&attempt.Flame>.01)));startCooking.interactable=canCook;
         flame.gameObject.SetActive(false);flame.interactable=false;
         // The sandok replaces the Stir and Plate buttons.
         stirButton.gameObject.SetActive(false);plateButton.gameObject.SetActive(false);
         sandokRect.gameObject.SetActive(!preparing);plateRect.gameObject.SetActive(!preparing);
         foreach(string n in new[]{"SandokLabel","PlateLabel"})foreach(Transform t in kitchenScene)if(t.name.StartsWith(n,StringComparison.Ordinal))t.gameObject.SetActive(!preparing);
         // The station sign would sit under the sandok and plate while cooking.
-        foreach(Transform t in kitchenScene)if(t.name.StartsWith("CookingStation",StringComparison.Ordinal))t.gameObject.SetActive(preparing);
+        foreach(Transform t in kitchenScene)if(t.name.StartsWith("CookingStation",StringComparison.Ordinal))t.gameObject.SetActive(false);
         bool glow=attempt.Phase==CookingPhase.Plate&&attempt.Flame<=.01;if(plate.Glow!=glow){plate.Glow=glow;plate.SetVerticesDirty();}
         platedFood.gameObject.SetActive(attempt.Phase==CookingPhase.Success);
         if(!canCook)sandok.Cancel();
         sandokRect.localScale=Vector3.one*(attempt.NeedsStir||glow?1+.06f*Mathf.Sin(Time.unscaledTime*6):1);
         RenderGuides(attempt,preparing,cutting,canCook);
-        heatGroup.gameObject.SetActive(!preparing);stoveControls.gameObject.SetActive(!preparing);potText.text=preparing?(recipePlan.UsesWok?"KAWALI / COOKING PAN":"PALAYOK / CLAY POT"):CookingVesselPresentation.Burnt(attempt)?"BURNT / LOWER HEAT EARLIER":attempt.Phase==CookingPhase.Simmer?recipePlan.SimmerLabel+" / "+Mathf.FloorToInt((float)attempt.SimmerProgress)+" of 12s":attempt.Phase==CookingPhase.Sear?recipePlan.SearLabel+" / "+Mathf.FloorToInt((float)attempt.SearProgress)+" of 4s":"STEP "+Mathf.Min(attempt.AdditionIndex+1,recipePlan.Additions.Length)+" OF "+recipePlan.Additions.Length;
+        heatGroup.gameObject.SetActive(!preparing);stoveControls.gameObject.SetActive(false);potText.text=preparing?(recipePlan.UsesWok?"KAWALI / COOKING PAN":"PALAYOK / CLAY POT"):CookingVesselPresentation.Burnt(attempt)?"BURNT / LOWER HEAT EARLIER":attempt.Phase==CookingPhase.Simmer?recipePlan.SimmerLabel+" / "+Mathf.FloorToInt((float)attempt.SimmerProgress)+" of 12s\nReal kitchen: about "+recipePlan.RealMinutes(true)+" min":attempt.Phase==CookingPhase.Sear?recipePlan.SearLabel+" / "+Mathf.FloorToInt((float)attempt.SearProgress)+" of 4s\nReal kitchen: about "+recipePlan.RealMinutes(false)+" min":"STEP "+Mathf.Min(attempt.AdditionIndex+1,recipePlan.Additions.Length)+" OF "+recipePlan.Additions.Length;
         heatText.text="HEAT "+Mathf.RoundToInt((float)attempt.Heat)+" / 110\nKeep in the 60-85 band";
         flameVisual.gameObject.SetActive(!preparing&&attempt.Flame>.01);stoveFlame.gameObject.SetActive(!preparing&&attempt.Flame>.01);stoveFlame.Level=(float)attempt.Flame;flameVisual.color=Color.Lerp(new Color(.8f,.27f,.04f),new Color(1,.68f,.1f),(float)attempt.Flame);
         bool burnt=CookingVesselPresentation.Burnt(attempt);
@@ -335,8 +353,8 @@ public sealed class CookingStageView : MonoBehaviour
         bubbles.gameObject.SetActive(!preparing&&CookingVesselPresentation.Bubbling(attempt));bubbles.enabled=!paused&&!choosingMode;
         potBody.sprite=art.Vessel(recipePlan);
         {float baseY=art.VesselBase(potBody),width=art.VesselWidth(potBody),height=potBody.sprite?Mathf.Min(285,370*potBody.sprite.rect.height/potBody.sprite.rect.width):285;
-         var fr=stoveFlame.rectTransform;fr.anchoredPosition=new Vector2(330,baseY+2);fr.sizeDelta=new Vector2(width*.6f,46);stoveFlame.Arc=true;
-         potFood.Place(330,baseY+height*(recipePlan.UsesWok?.60f:.70f),width*.52f,height*.34f);}
+         var fr=stoveFlame.rectTransform;fr.anchoredPosition=new Vector2(345,baseY+16);fr.sizeDelta=new Vector2(width*.5f,40);stoveFlame.Arc=true;
+         potFood.Place(345,baseY+height*(recipePlan.UsesWok?.52f:.64f),width*.42f,height*.28f);}
         potBody.color=CookingVesselPresentation.VesselTint(attempt);
         preparedTray.gameObject.SetActive(attempt.Phase==CookingPhase.HeatPot);
         potFood.Render(attempt);if(preparing)potFood.Root.gameObject.SetActive(false);
@@ -387,13 +405,13 @@ public sealed class CookingStageView : MonoBehaviour
             Vector2 at=next>=0?((RectTransform)pantryButtons[next].transform).anchoredPosition:((RectTransform)knifeButton.transform).anchoredPosition;cookHand.Show(HandGuide.Motion.Tap,at);
         }
         else if(!canCook)cookHand.Hide();
-        else if(a.Phase==CookingPhase.HeatPot)cookHand.Show(HandGuide.Motion.Tap,((RectTransform)startCooking.transform).anchoredPosition);
+        else if(a.Phase==CookingPhase.HeatPot)cookHand.Show(HandGuide.Motion.Tap,new Vector2(420,-60));
         else if(a.Phase==CookingPhase.Plate)
         {
-            if(a.Flame>.01)cookHand.Show(HandGuide.Motion.Tap,((RectTransform)adjustHeat.transform).anchoredPosition);
+            if(a.Flame>.01)cookHand.Show(HandGuide.Motion.Tap,new Vector2(420,-60));
             else cookHand.Show(HandGuide.Motion.Drag,sandokRect.anchoredPosition,plateRect.anchoredPosition);
         }
-        else if(a.Heat>85)cookHand.Show(HandGuide.Motion.Tap,((RectTransform)adjustHeat.transform).anchoredPosition);
+        else if(a.Heat>85)cookHand.Show(HandGuide.Motion.Tap,new Vector2(420,-60));
         else if(a.NeedsStir)cookHand.Show(HandGuide.Motion.Drag,sandokRect.anchoredPosition,potBody.rectTransform.anchoredPosition+new Vector2(0,40));
         else if(a.Phase!=CookingPhase.Sear&&a.Phase!=CookingPhase.Simmer&&a.AdditionIndex<dragItems.Length&&a.Heat>=55)
             cookHand.Show(HandGuide.Motion.Drag,dragItems[a.AdditionIndex].anchoredPosition,new Vector2(0,100));
@@ -418,7 +436,7 @@ public sealed class CookingStageView : MonoBehaviour
         {
             case CookingPhase.Gather:return "Tap the recipe ingredients. Then tap the knife on the board.";
             case CookingPhase.Chop:return "Follow the glowing guide. Accurate cuts matter more than speed.";
-            case CookingPhase.HeatPot:return "Tap Start cooking to warm the cooking container.";
+            case CookingPhase.HeatPot:return "Tap the glowing stove, then turn the knob to MEDIUM.";
             case CookingPhase.Garlic:return "Step 1: Add prepared garlic to the warm pot.";
             case CookingPhase.Turmeric:return "Step 2: Add prepared luyang dilaw (turmeric).";
             case CookingPhase.Meat:return "Step 3: Add chicken for the prototype's simplified searing step.";
@@ -432,4 +450,12 @@ public sealed class CookingStageView : MonoBehaviour
     private static string Clock(double value){int seconds=Mathf.Max(0,(int)Math.Ceiling(value));return (seconds/60).ToString("00")+":"+(seconds%60).ToString("00");}
     private static string Stopwatch(double value){int ticks=(int)Math.Floor(value*10);return (ticks/600).ToString("00")+":"+((ticks/10)%60).ToString("00")+"."+(ticks%10);}
     private void OnDestroy(){SandokTool.Grabbed-=OnSandokGrabbed;if(readableText)Destroy(readableText);}
+}
+
+// Slow breathing glow used to draw attention to the stove.
+public sealed class GlowPulse : MonoBehaviour
+{
+    private Graphic g;
+    private void Awake(){g=GetComponent<Graphic>();}
+    private void Update(){float t=(Mathf.Sin(Time.unscaledTime*4f)+1)*.5f;transform.localScale=Vector3.one*(1+.04f*t);if(g)g.color=new Color(1f,.82f,.25f,.55f+.45f*t);}
 }

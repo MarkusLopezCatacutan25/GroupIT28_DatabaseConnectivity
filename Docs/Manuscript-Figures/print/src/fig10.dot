@@ -1,0 +1,58 @@
+digraph G {
+ graph [rankdir=TB, nodesep=0.06, ranksep=0.2, fontname="DejaVu Sans", pad=0.05, dpi=300, newrank=true, forcelabels=true];
+ node [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=11, penwidth=1.4, margin="0.07,0.04", fillcolor="#FFFFFF", color="#1F5C99", height=0.3];
+ edge [fontname="DejaVu Sans", fontsize=10, penwidth=1.2, color="#333333", arrowsize=0.7];
+ // column 1
+ subgraph cluster1 { label=<<b>A. Start</b>>; fontsize=12; color="#FFFFFF"; fontcolor="#1F5C99";
+  start [label="Start", shape=ellipse, fillcolor="#E5F3E5", color="#2E7D32"];
+  menu [label="Main Menu", fillcolor="#E8F1FB"];
+  mchoice [label="Menu?", shape=diamond, fillcolor="#FFF6D6", color="#A88A10", margin="0.02,0.02"];
+  other [label="Cards, How to\nPlay, Settings,\nAdmin or Exit", fillcolor="#F1EAFA", color="#5E3A99"];
+  first [label="First\ntime?", shape=diamond, fillcolor="#FFF6D6", color="#A88A10", margin="0.02,0.02"];
+  tut [label="Tutorial"];
+  sign [label="Guest sign-in\n(nickname)", shape=box, style="filled", peripheries=1];
+  c1 [label="1", shape=circle, fillcolor="#E5F3E5", color="#2E7D32", width=0.3, fixedsize=true];
+ }
+ start -> menu -> mchoice;
+ mchoice -> other [xlabel=" other"];
+ mchoice -> first [xlabel=" Play"];
+ first -> tut [xlabel="Yes"]; first -> sign [xlabel=" No"]; tut -> sign;
+ sign -> c1;
+ // column 2
+ subgraph cluster2 { label=<<b>B. Map and Trivia</b>>; fontsize=12; color="#FFFFFF"; fontcolor="#1F5C99";
+  c1b [label="1", shape=circle, fillcolor="#E5F3E5", color="#2E7D32", width=0.3, fixedsize=true];
+  map [label="Map: province\n(1st random, then\nthe other one)"];
+  dish [label="Random dish\n(locked card first)"];
+  triv [label="Trivia question", shape=box, style="filled", peripheries=1];
+  corr [label="Correct?", shape=diamond, fillcolor="#FFF6D6", color="#A88A10", margin="0.02,0.02"];
+  expl [label="Explain;\ntry again", fillcolor="#F9DEDE", color="#A33A3A"];
+  bonus [label="Recipe unlocked\n(×1.25, +15 s)"];
+  c2 [label="2", shape=circle, fillcolor="#E5F3E5", color="#2E7D32", width=0.3, fixedsize=true];
+ }
+ c1b -> map -> dish -> triv -> corr;
+ corr -> expl [xlabel="No"]; expl -> triv;
+ corr -> bonus [xlabel=" Yes"]; bonus -> c2;
+ // column 3
+ subgraph cluster3 { label=<<b>C. Kitchen and Saving</b>>; fontsize=12; color="#FFFFFF"; fontcolor="#2E7D32";
+  node [color="#2E7D32", fillcolor="#EAF5EA"];
+  c2b [label="2", shape=circle, fillcolor="#E5F3E5", width=0.3, fixedsize=true];
+  mode [color="#1F5C99", fillcolor="#FFFFFF", label="Choose mode:\nGuided or Timed"];
+  prep [label="Prepare:\nwash, peel, cut"];
+  cook [label="Cook: add items,\nset knob, stir"];
+  right [label="Right\nitem?", shape=diamond, fillcolor="#FFF6D6", color="#A88A10", margin="0.02,0.02"];
+  wait [label="\"Wait!\nNot yet\"", fillcolor="#F9DEDE", color="#A33A3A"];
+  serve [label="Flame off;\nserve to plate"];
+  res [label="Results:\nscore, stars", color="#1F5C99", fillcolor="#E8F1FB"];
+  save [label="Save attempt\n(read-back)", color="#A8640F", fillcolor="#FCF1E2"];
+  ver [label="Verified?", shape=diamond, fillcolor="#FFF6D6", color="#A88A10", margin="0.02,0.02"];
+  err [label="Error;\nretry", fillcolor="#F9DEDE", color="#A33A3A"];
+  card [label="Heritage Card\nearned", color="#A8640F", fillcolor="#FCF1E2"];
+  next [label="Next province (1)\nRetry dish (2)\nor Main Menu", color="#555555", fillcolor="#F3F3F3"];
+ }
+ c2b -> mode -> prep -> cook -> right;
+ right -> wait [xlabel="No"]; wait -> cook;
+ right -> serve [xlabel=" Yes"]; serve -> res -> save -> ver;
+ ver -> err [xlabel="No"]; err -> save;
+ ver -> card [xlabel=" Yes"]; card -> next;
+ {rank=same; start; c1b; c2b}
+}

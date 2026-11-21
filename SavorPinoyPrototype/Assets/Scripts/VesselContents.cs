@@ -12,7 +12,7 @@ public sealed class VesselContents
     private readonly List<Image> solids=new List<Image>();
     private readonly KitchenArt art;
     private int shown=-1;
-    private static readonly Vector2[] Slots={new Vector2(-.22f,.02f),new Vector2(.20f,.05f),new Vector2(0,.12f),new Vector2(-.05f,-.10f),new Vector2(.28f,-.08f),new Vector2(-.30f,-.06f)};
+    private static readonly Vector2[] Slots={new Vector2(0,0),new Vector2(-.12f,.05f),new Vector2(.12f,.04f),new Vector2(-.05f,-.08f),new Vector2(.07f,.09f),new Vector2(.15f,-.05f)};
     public RectTransform Root=>root;
     public VesselContents(Transform parent,string name,KitchenArt art,float x,float y,float w,float h)
     {

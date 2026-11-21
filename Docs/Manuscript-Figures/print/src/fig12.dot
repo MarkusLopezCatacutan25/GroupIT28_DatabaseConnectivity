@@ -1,0 +1,41 @@
+digraph G {
+ graph [rankdir=TB, nodesep=0.35, ranksep=0.24, fontname="DejaVu Sans", pad=0.08, dpi=300, newrank=true];
+ node [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=11, penwidth=1.6, margin="0.12,0.06"];
+ edge [fontname="DejaVu Sans", fontsize=10, penwidth=1.4, color="#333333", arrowsize=0.8];
+ start [shape=circle, label="", width=0.2, style=filled, fillcolor="#222222"];
+ end [shape=doublecircle, label="", width=0.16, style=filled, fillcolor="#222222"];
+ node [fillcolor="#EAF5EA", color="#2E7D32"];
+ idle [label=<<b>Idle</b><br/><font point-size="10">stove off · pot empty</font>>];
+ heat [label=<<b>Heating</b><br/><font point-size="10">knob on · oil added</font>>];
+ saute [label=<<b>Sauté / Sear</b><br/><font point-size="10">add ingredients in order<br/>stir, keep heat in range</font>>];
+ liq [label=<<b>Add Liquids and Seasonings</b><br/><font point-size="10">broth, vinegar or sauce</font>>];
+ sim [label=<<b>Simmer / Steam</b><br/><font point-size="10">hold the heat until done</font>>];
+ ready [label=<<b>Ready to Serve</b><br/><font point-size="10">flame off</font>>];
+ served [label=<<b>Served</b><br/><font point-size="10">sandok dragged to plate</font>>, fillcolor="#FCF1E2", color="#A8640F"];
+ wait [label=<<b>"Wait! Not yet"</b><br/><font point-size="10">shows the item<br/>that comes first</font>>, fillcolor="#FFF6D6", color="#A88A10"];
+ scorch [label=<<b>Scorch Warning</b><br/><font point-size="10">heat too high</font>>, fillcolor="#FFF6D6", color="#A88A10"];
+ burn [label=<<b>Burned</b><br/><font point-size="10">burnt result</font>>, fillcolor="#F9DEDE", color="#A33A3A"];
+ tup [label=<<b>Time Up</b><br/><font point-size="10">Timed mode only</font>>, fillcolor="#F9DEDE", color="#A33A3A"];
+ res [label=<<b>Results</b><br/><font point-size="10">score and stars</font>>, fillcolor="#E8F1FB", color="#1F5C99"];
+ start -> idle; idle -> heat [label=" knob on, add oil"];
+ heat -> saute [label=" first ingredient"];
+ saute -> liq [label=" aromatics done"];
+ liq -> sim [label=" all added"];
+ sim -> ready [label=" time reached"];
+ ready -> served [label=" drag sandok to plate"];
+ served -> res; res -> end;
+ saute -> wait [label="wrong item\nor order", style=dashed];
+ wait -> saute [label="correct item", style=dashed];
+ {saute; liq; sim} -> scorch [style=dashed, color="#A88A10"];
+ scorch -> sim [label="heat\nlowered", style=dashed, color="#A88A10", fontcolor="#7A6408", constraint=false];
+ scorch -> burn [label=" kept too hot", color="#A33A3A", fontcolor="#A33A3A"];
+ sim -> tup [label="countdown\nends", style=dashed, color="#A33A3A", fontcolor="#A33A3A"];
+ burn -> res [color="#A33A3A"]; tup -> res [color="#A33A3A"];
+ {rank=same; saute; wait}
+ {rank=same; start; idle}
+ {rank=same; res; end}
+ {rank=same; ready; tup}
+ {rank=same; liq; scorch}
+ {rank=same; sim; burn}
+
+}

@@ -12,6 +12,7 @@ public sealed class RegionalTriviaManager : MonoBehaviour
     [SerializeField] private Sprite mapGraphic;
     private ProvinceQuestion question;
     private TMP_Text answerHeading,rewardNote;
+    private Image resultBanner,explanationCard,rewardChip;
     private RectTransform optionsRoot;
     private int selectedChoice=-1;
     public string SelectedProvince { get; private set; }="Batangas";
@@ -69,34 +70,37 @@ public sealed class RegionalTriviaManager : MonoBehaviour
     public void PlaceSplitModal(RectTransform panel)
     {
         Place(panel,new Vector2(.5f,.5f),Vector2.zero,new Vector2(860,880));
-        Place(questionText.rectTransform,new Vector2(.5f,.5f),new Vector2(0,150),new Vector2(620,105));questionText.fontSize=30;
+        Place(questionText.rectTransform,new Vector2(.5f,.5f),new Vector2(0,158),new Vector2(600,112));questionText.fontSize=30;questionText.fontStyle=FontStyles.Bold;questionText.characterSpacing=0;questionText.wordSpacing=0;questionText.lineSpacing=-4;questionText.enableAutoSizing=true;questionText.fontSizeMin=22;questionText.fontSizeMax=30;questionText.color=new Color(.24f,.12f,.05f);
         timerText.transform.SetParent(designRoot,false);timerText.gameObject.name="TimerBadge";
         Place(timerText.rectTransform,new Vector2(.5f,.5f),new Vector2(680,465),new Vector2(240,65));
         optionsRoot=optionButtons[0].transform.parent as RectTransform;
-        Place(optionsRoot,new Vector2(.5f,.5f),new Vector2(0,-25),new Vector2(620,255));
-        foreach(Button b in optionButtons){Highlight(b);TMP_Text label=b.GetComponentInChildren<TMP_Text>(true);label.fontSize=25;LayoutElement le=b.GetComponent<LayoutElement>();if(le){le.minHeight=57;le.preferredHeight=57;}}
-        answerHeading=PrototypeUI.Text("TriviaAnswerHeading",panel,"",0,60,620,60,33);answerHeading.fontStyle=FontStyles.Bold;answerHeading.gameObject.SetActive(false);
-        rewardNote=PrototypeUI.Text("TriviaRewardNote",panel,"",0,-190,620,45,22);rewardNote.fontStyle=FontStyles.Bold;rewardNote.gameObject.SetActive(false);
+        Place(optionsRoot,new Vector2(.5f,.5f),new Vector2(0,-30),new Vector2(600,270));var stack=optionsRoot.GetComponent<VerticalLayoutGroup>();if(stack){stack.spacing=14;stack.childAlignment=TextAnchor.MiddleCenter;}
+        foreach(Button b in optionButtons){Highlight(b);TMP_Text label=b.GetComponentInChildren<TMP_Text>(true);label.fontSize=24;label.fontStyle=FontStyles.Bold;label.richText=true;LayoutElement le=b.GetComponent<LayoutElement>();if(le){le.minHeight=56;le.preferredHeight=56;}var edge=b.GetComponent<Outline>()??b.gameObject.AddComponent<Outline>();edge.effectColor=new Color(.38f,.18f,.06f);edge.effectDistance=new Vector2(2,-2);var lift=b.GetComponent<Shadow>()==edge?b.gameObject.AddComponent<Shadow>():b.GetComponent<Shadow>();}
+        resultBanner=PrototypeUI.Panel("TriviaResultBanner",panel,0,92,600,66,new Color(.18f,.55f,.25f));resultBanner.raycastTarget=false;resultBanner.gameObject.SetActive(false);
+        explanationCard=PrototypeUI.Panel("TriviaExplanationCard",panel,0,-62,600,230,new Color(1f,.97f,.88f));explanationCard.raycastTarget=false;var cardEdge=explanationCard.gameObject.AddComponent<Outline>();cardEdge.effectColor=new Color(.62f,.42f,.18f);cardEdge.effectDistance=new Vector2(3,-3);explanationCard.transform.SetParent(feedbackBanner.transform.parent,false);explanationCard.transform.SetSiblingIndex(feedbackBanner.transform.GetSiblingIndex());explanationCard.gameObject.SetActive(false);
+        rewardChip=PrototypeUI.Panel("TriviaRewardChip",panel,0,-212,470,46,new Color(.93f,.74f,.38f));rewardChip.raycastTarget=false;rewardChip.gameObject.SetActive(false);
+        answerHeading=PrototypeUI.Text("TriviaAnswerHeading",panel,"",0,92,600,60,32);answerHeading.fontStyle=FontStyles.Bold;answerHeading.gameObject.SetActive(false);
+        rewardNote=PrototypeUI.Text("TriviaRewardNote",panel,"",0,-212,460,42,21);rewardNote.fontStyle=FontStyles.Bold;rewardNote.gameObject.SetActive(false);
         Place(proceedToKitchenBtn.transform as RectTransform,new Vector2(.5f,0),new Vector2(0,25),new Vector2(700,75));
         proceedToKitchenBtn.GetComponentInChildren<TMP_Text>(true).fontSize=28;Highlight(proceedToKitchenBtn);
         ShowQuestion();
     }
     private void ShowQuestion()
     {
-        if(!optionsRoot)return;optionsRoot.gameObject.SetActive(true);answerHeading.gameObject.SetActive(false);rewardNote.gameObject.SetActive(false);
+        if(!optionsRoot)return;optionsRoot.gameObject.SetActive(true);answerHeading.gameObject.SetActive(false);rewardNote.gameObject.SetActive(false);resultBanner.gameObject.SetActive(false);explanationCard.gameObject.SetActive(false);rewardChip.gameObject.SetActive(false);
         Place(feedbackBanner.rectTransform,new Vector2(.5f,.5f),new Vector2(0,-185),new Vector2(620,45));feedbackBanner.enableAutoSizing=false;feedbackBanner.fontSize=22;
         feedbackBanner.text="Choose one answer.";feedbackBanner.color=new Color(.23f,.12f,.05f);
-        for(int i=0;i<4;i++){optionButtons[i].image.color=Color.white;var label=optionButtons[i].GetComponentInChildren<TMP_Text>(true);label.color=new Color(.18f,.10f,.05f);label.text=((char)('A'+i))+". "+question.Options[i];}
+        for(int i=0;i<4;i++){optionButtons[i].image.color=Color.white;var label=optionButtons[i].GetComponentInChildren<TMP_Text>(true);label.color=new Color(.18f,.10f,.05f);label.text="<color=#8A2E0A>"+((char)('A'+i))+".</color>  "+question.Options[i];}
     }
     private void ShowAnswer(string outcome)
     {
-        optionsRoot.gameObject.SetActive(false);answerHeading.gameObject.SetActive(true);rewardNote.gameObject.SetActive(true);
+        optionsRoot.gameObject.SetActive(false);answerHeading.gameObject.SetActive(true);rewardNote.gameObject.SetActive(true);resultBanner.gameObject.SetActive(true);explanationCard.gameObject.SetActive(true);rewardChip.gameObject.SetActive(true);
         bool correct=outcome=="Correct";answerHeading.text=correct?"CORRECT! RECIPE UNLOCKED":outcome=="TimedOut"?"TIME'S UP / TRY AGAIN":"LET'S TRY AGAIN";
-        answerHeading.color=correct?new Color(.10f,.33f,.16f):new Color(.55f,.19f,.08f);
-        Place(feedbackBanner.rectTransform,new Vector2(.5f,.5f),new Vector2(0,-85),new Vector2(610,195));feedbackBanner.fontSize=27;
-        feedbackBanner.text=(!correct&&selectedChoice>=0?"You chose: "+question.Options[selectedChoice]+"\n":"")+"Answer: "+question.Options[question.Correct]+"\n\n"+question.Explanation;
-        rewardNote.text=correct?"+15s timed prep  /  1.25x score bonus":"Read the explanation, then try this question again.";rewardNote.color=answerHeading.color;
-        timerText.text=correct?"Ready to cook":"Try again";timerText.color=answerHeading.color;
+        Color tone=correct?new Color(.18f,.55f,.25f):new Color(.72f,.22f,.12f);resultBanner.color=tone;answerHeading.color=Color.white;
+        Place(feedbackBanner.rectTransform,new Vector2(.5f,.5f),new Vector2(0,-62),new Vector2(560,210));feedbackBanner.fontSize=24;feedbackBanner.richText=true;feedbackBanner.lineSpacing=4;feedbackBanner.color=new Color(.24f,.12f,.05f);
+        feedbackBanner.text=(!correct&&selectedChoice>=0?"<color=#A3341A>You chose: "+question.Options[selectedChoice]+"</color>\n":"")+"<b>Answer: <color=#1F6B33>"+question.Options[question.Correct]+"</color></b>\n\n<size=90%>"+question.Explanation+"</size>";
+        rewardNote.text=correct?"+15s timed prep   |   1.25x score bonus":"Read the explanation, then try again.";rewardNote.color=new Color(.24f,.12f,.05f);
+        timerText.text=correct?"Ready to cook":"Try again";timerText.color=tone;
     }
     private void SetupLayout()
     {
