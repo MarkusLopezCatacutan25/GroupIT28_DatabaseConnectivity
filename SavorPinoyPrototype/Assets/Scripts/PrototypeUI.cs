@@ -22,7 +22,10 @@ public static class PrototypeUI
     {
         Image image=Panel(name,parent,x,y,w,h,new Color(.88f,.65f,.32f));Button b=image.gameObject.AddComponent<Button>();b.targetGraphic=image;
         ColorBlock colors=b.colors;colors.highlightedColor=new Color(1,.92f,.75f);colors.pressedColor=new Color(.7f,.53f,.3f);b.colors=colors;
-        Text(name+"Label",b.transform,label,0,0,w-12,h-6,28);b.onClick.AddListener(SavorAudio.Click);b.onClick.AddListener(onClick);return b;
+        var edge=b.gameObject.AddComponent<Outline>();edge.effectColor=new Color(.24f,.115f,.055f,.75f);edge.effectDistance=new Vector2(2,-2);
+        var shadow=b.gameObject.AddComponent<Shadow>();shadow.effectColor=new Color(.10f,.05f,.02f,.45f);shadow.effectDistance=new Vector2(0,-3);
+        var lbl=Text(name+"Label",b.transform,label,0,0,w-12,h-6,28);lbl.fontStyle=FontStyles.Bold;
+        b.onClick.AddListener(SavorAudio.Click);b.onClick.AddListener(onClick);return b;
     }
     public static TMP_InputField Input(string name,Transform parent,float x,float y,float w,float h)
     {
@@ -37,7 +40,7 @@ public static class PrototypeUI
         RectTransform r=Rect("FlameSlider",parent,x,y,w,65);Slider slider=r.gameObject.AddComponent<Slider>();
         Image track=Panel("Track",r,0,0,w,24,new Color(.28f,.15f,.07f));track.raycastTarget=false;
         RectTransform handleArea=Rect("HandleArea",r,0,0,w-36,65);
-        Image handle=Panel("FlameHandle",handleArea,0,0,52,60,new Color(.96f,.50f,.12f));slider.handleRect=handle.rectTransform;slider.targetGraphic=handle;slider.minValue=0;slider.maxValue=1;slider.value=0;return slider;
+        Image handle=Panel("FlameHandle",handleArea,0,0,36,46,new Color(.96f,.50f,.12f));slider.handleRect=handle.rectTransform;slider.targetGraphic=handle;slider.minValue=0;slider.maxValue=1;slider.value=0;return slider;
     }
 }
 

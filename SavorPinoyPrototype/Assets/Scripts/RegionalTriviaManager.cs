@@ -12,7 +12,7 @@ public sealed class RegionalTriviaManager : MonoBehaviour
     [SerializeField] private Sprite mapGraphic;
     private ProvinceQuestion question;
     private TMP_Text answerHeading,rewardNote;
-    private Image resultBanner,explanationCard,rewardChip;
+    private Image resultBanner,explanationCard,rewardChip,timerBack;
     private RectTransform optionsRoot;
     private int selectedChoice=-1;
     public string SelectedProvince { get; private set; }="Batangas";
@@ -51,10 +51,12 @@ public sealed class RegionalTriviaManager : MonoBehaviour
     }
     public TMP_FontAsset Font => questionText.font;
     public RectTransform Modal => modal;
+    public Button ProceedButton => proceedToKitchenBtn;
     public void CancelTrivia()
     {
         started=false;resolved=false;loading=false;remaining=30;GameSessionState.ResetBuffs();
         if(modal)modal.gameObject.SetActive(false);
+        if(timerBack)timerBack.gameObject.SetActive(false);
         if(timerText)timerText.text="";
         if(proceedToKitchenBtn)proceedToKitchenBtn.gameObject.SetActive(false);
     }
@@ -65,17 +67,17 @@ public sealed class RegionalTriviaManager : MonoBehaviour
         questionText.text=question.Prompt;remaining=30;resolved=false;loading=false;started=true;selectedChoice=-1;
         feedbackBanner.text="Answer correctly to unlock "+GameSessionState.SelectedRecipe.Dish+".";
         for(int i=0;i<4;i++){optionButtons[i].interactable=true;optionButtons[i].GetComponentInChildren<TMP_Text>(true).text=question.Options[i];}
-        ShowQuestion();proceedToKitchenBtn.interactable=true;proceedToKitchenBtn.gameObject.SetActive(false);timerText.text="Time: 30s";return true;
+        ShowQuestion();proceedToKitchenBtn.interactable=true;proceedToKitchenBtn.gameObject.SetActive(false);if(timerBack)timerBack.gameObject.SetActive(true);timerText.text="Time: 30s";return true;
     }
     public void PlaceSplitModal(RectTransform panel)
     {
         Place(panel,new Vector2(.5f,.5f),Vector2.zero,new Vector2(860,880));
-        Place(questionText.rectTransform,new Vector2(.5f,.5f),new Vector2(0,158),new Vector2(600,112));questionText.fontSize=30;questionText.fontStyle=FontStyles.Bold;questionText.characterSpacing=0;questionText.wordSpacing=0;questionText.lineSpacing=-4;questionText.enableAutoSizing=true;questionText.fontSizeMin=22;questionText.fontSizeMax=30;questionText.color=new Color(.24f,.12f,.05f);
+        Place(questionText.rectTransform,new Vector2(.5f,.5f),new Vector2(0,158),new Vector2(600,112));questionText.fontSize=30;questionText.fontStyle=FontStyles.Bold;questionText.characterSpacing=0;questionText.wordSpacing=0;questionText.lineSpacing=-4;questionText.enableAutoSizing=true;questionText.fontSizeMin=24;questionText.fontSizeMax=34;questionText.color=new Color(.24f,.12f,.05f);
         timerText.transform.SetParent(designRoot,false);timerText.gameObject.name="TimerBadge";
-        Place(timerText.rectTransform,new Vector2(.5f,.5f),new Vector2(680,465),new Vector2(240,65));
+        Place(timerText.rectTransform,new Vector2(.5f,.5f),new Vector2(680,465),new Vector2(240,65));timerText.fontSize=34;timerText.fontStyle=FontStyles.Bold;timerText.enableAutoSizing=true;timerText.fontSizeMin=18;timerText.fontSizeMax=34;timerText.textWrappingMode=TextWrappingModes.NoWrap;timerText.color=new Color(1f,.92f,.70f);timerBack=PrototypeUI.Panel("TimerBadgeBack",designRoot,680,465,250,70,new Color(.24f,.11f,.05f,.95f));timerBack.raycastTarget=false;timerBack.transform.SetSiblingIndex(timerText.transform.GetSiblingIndex());timerBack.gameObject.SetActive(false);
         optionsRoot=optionButtons[0].transform.parent as RectTransform;
         Place(optionsRoot,new Vector2(.5f,.5f),new Vector2(0,-30),new Vector2(600,270));var stack=optionsRoot.GetComponent<VerticalLayoutGroup>();if(stack){stack.spacing=14;stack.childAlignment=TextAnchor.MiddleCenter;}
-        foreach(Button b in optionButtons){Highlight(b);TMP_Text label=b.GetComponentInChildren<TMP_Text>(true);label.fontSize=24;label.fontStyle=FontStyles.Bold;label.richText=true;LayoutElement le=b.GetComponent<LayoutElement>();if(le){le.minHeight=56;le.preferredHeight=56;}var edge=b.GetComponent<Outline>()??b.gameObject.AddComponent<Outline>();edge.effectColor=new Color(.38f,.18f,.06f);edge.effectDistance=new Vector2(2,-2);var lift=b.GetComponent<Shadow>()==edge?b.gameObject.AddComponent<Shadow>():b.GetComponent<Shadow>();}
+        foreach(Button b in optionButtons){Highlight(b);TMP_Text label=b.GetComponentInChildren<TMP_Text>(true);label.fontSize=28;label.fontStyle=FontStyles.Bold;label.richText=true;LayoutElement le=b.GetComponent<LayoutElement>();if(le){le.minHeight=56;le.preferredHeight=56;}var edge=b.GetComponent<Outline>()??b.gameObject.AddComponent<Outline>();edge.effectColor=new Color(.38f,.18f,.06f);edge.effectDistance=new Vector2(2,-2);var lift=b.GetComponent<Shadow>()==edge?b.gameObject.AddComponent<Shadow>():b.GetComponent<Shadow>();}
         resultBanner=PrototypeUI.Panel("TriviaResultBanner",panel,0,92,600,66,new Color(.18f,.55f,.25f));resultBanner.raycastTarget=false;resultBanner.gameObject.SetActive(false);
         explanationCard=PrototypeUI.Panel("TriviaExplanationCard",panel,0,-62,600,230,new Color(1f,.97f,.88f));explanationCard.raycastTarget=false;var cardEdge=explanationCard.gameObject.AddComponent<Outline>();cardEdge.effectColor=new Color(.62f,.42f,.18f);cardEdge.effectDistance=new Vector2(3,-3);explanationCard.transform.SetParent(feedbackBanner.transform.parent,false);explanationCard.transform.SetSiblingIndex(feedbackBanner.transform.GetSiblingIndex());explanationCard.gameObject.SetActive(false);
         rewardChip=PrototypeUI.Panel("TriviaRewardChip",panel,0,-212,470,46,new Color(.93f,.74f,.38f));rewardChip.raycastTarget=false;rewardChip.gameObject.SetActive(false);
@@ -89,7 +91,7 @@ public sealed class RegionalTriviaManager : MonoBehaviour
     {
         if(!optionsRoot)return;optionsRoot.gameObject.SetActive(true);answerHeading.gameObject.SetActive(false);rewardNote.gameObject.SetActive(false);resultBanner.gameObject.SetActive(false);explanationCard.gameObject.SetActive(false);rewardChip.gameObject.SetActive(false);
         Place(feedbackBanner.rectTransform,new Vector2(.5f,.5f),new Vector2(0,-185),new Vector2(620,45));feedbackBanner.enableAutoSizing=false;feedbackBanner.fontSize=22;
-        feedbackBanner.text="Choose one answer.";feedbackBanner.color=new Color(.23f,.12f,.05f);
+        feedbackBanner.text="Choose one answer.";timerText.color=new Color(1f,.92f,.70f);feedbackBanner.color=new Color(.23f,.12f,.05f);
         for(int i=0;i<4;i++){optionButtons[i].image.color=Color.white;var label=optionButtons[i].GetComponentInChildren<TMP_Text>(true);label.color=new Color(.18f,.10f,.05f);label.text="<color=#8A2E0A>"+((char)('A'+i))+".</color>  "+question.Options[i];}
     }
     private void ShowAnswer(string outcome)
@@ -100,7 +102,7 @@ public sealed class RegionalTriviaManager : MonoBehaviour
         Place(feedbackBanner.rectTransform,new Vector2(.5f,.5f),new Vector2(0,-62),new Vector2(560,210));feedbackBanner.fontSize=24;feedbackBanner.richText=true;feedbackBanner.lineSpacing=4;feedbackBanner.color=new Color(.24f,.12f,.05f);
         feedbackBanner.text=(!correct&&selectedChoice>=0?"<color=#A3341A>You chose: "+question.Options[selectedChoice]+"</color>\n":"")+"<b>Answer: <color=#1F6B33>"+question.Options[question.Correct]+"</color></b>\n\n<size=90%>"+question.Explanation+"</size>";
         rewardNote.text=correct?"+15s timed prep   |   1.25x score bonus":"Read the explanation, then try again.";rewardNote.color=new Color(.24f,.12f,.05f);
-        timerText.text=correct?"Ready to cook":"Try again";timerText.color=tone;
+        timerText.text=correct?"Ready to cook":"Try again";timerText.color=correct?new Color(.56f,.95f,.58f):new Color(1f,.62f,.52f);
     }
     private void SetupLayout()
     {
@@ -157,5 +159,6 @@ public sealed class RegionalTriviaManager : MonoBehaviour
         loading=true;proceedToKitchenBtn.interactable=false;SceneManager.LoadScene("CookingStage");
     }
     private void OnApplicationPause(bool value){paused=value;}
+    private void OnApplicationFocus(bool value){if(value)paused=false;}
     private void OnDestroy(){if(readableText)Destroy(readableText);if(handlers!=null)for(int i=0;i<4;i++)if(optionButtons[i])optionButtons[i].onClick.RemoveListener(handlers[i]);if(proceedToKitchenBtn)proceedToKitchenBtn.onClick.RemoveListener(Proceed);}
 }

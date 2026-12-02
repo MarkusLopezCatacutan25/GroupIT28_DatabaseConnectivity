@@ -5,7 +5,17 @@ public static class CookingVesselPresentation
 {
     public static bool Burnt(CookingAttempt attempt)=>attempt.Phase==CookingPhase.Failure&&attempt.ScorchExposure>=3;
     public static bool Steaming(CookingAttempt attempt)=>!attempt.Terminal&&attempt.AdditionIndex>0&&attempt.Heat>=60;
-    public static bool Bubbling(CookingAttempt attempt)=>Steaming(attempt)&&attempt.Phase==CookingPhase.Simmer;
+    public static bool Bubbling(CookingAttempt attempt)
+    {
+        if(!Steaming(attempt))return false;
+        if(attempt.Phase==CookingPhase.Simmer)return true;
+        for(int i=0;i<attempt.AdditionIndex&&i<attempt.Recipe.Additions.Length;i++)
+        {
+            string id=attempt.Recipe.Additions[i];
+            if(id=="broth"||id=="vinegar"||id=="tomato_sauce")return true;
+        }
+        return false;
+    }
     public static Color VesselTint(CookingAttempt attempt)=>Burnt(attempt)?new Color(.38f,.27f,.22f):Color.Lerp(Color.white,new Color(1,.72f,.52f),Mathf.InverseLerp(85,105,(float)attempt.Heat));
     public static Color FoodTint(CookingAttempt attempt)
     {

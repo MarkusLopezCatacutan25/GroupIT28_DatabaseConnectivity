@@ -34,17 +34,18 @@ public sealed class MainMenuManager : MonoBehaviour
         if(options){options.gameObject.SetActive(true);return;}
         Canvas canvas=MenuCanvas();if(!canvas)return;
         PrototypeUI.Font=TMP_Settings.defaultFontAsset;
-        options=PrototypeUI.Panel("OptionsPanel",canvas.transform,0,0,820,680,new Color(.96f,.89f,.72f)).rectTransform;ScreenFit.Attach(options,820,680);
+        options=PrototypeUI.Panel("OptionsPanel",canvas.transform,0,0,840,680,new Color(.96f,.89f,.72f)).rectTransform;ScreenFit.Attach(options,840,680);
+        var optEdge=options.gameObject.AddComponent<Outline>();optEdge.effectColor=new Color(.33f,.17f,.07f);optEdge.effectDistance=new Vector2(6,-6);
         PrototypeUI.Text("OptionsTitle",options,"Settings",0,255,700,90,44).fontStyle=FontStyles.Bold;
-        PrototypeUI.Text("VolumeLabel",options,"Volume",0,160,700,65,32);
-        Slider slider=PrototypeUI.HeatSlider(options,0,90,600);slider.value=AudioListener.volume;
-        TMP_Text volumeValue=PrototypeUI.Text("VolumeValue",options,Mathf.RoundToInt(AudioListener.volume*100)+"%",330,160,130,65,30);
+        PrototypeUI.Text("VolumeLabel",options,"Volume",0,165,700,60,32).fontStyle=FontStyles.Bold;
+        Slider slider=PrototypeUI.HeatSlider(options,-35,95,540);slider.value=AudioListener.volume;
+        TMP_Text volumeValue=PrototypeUI.Text("VolumeValue",options,Mathf.RoundToInt(AudioListener.volume*100)+"%",315,95,120,60,28);volumeValue.fontStyle=FontStyles.Bold;
         slider.onValueChanged.AddListener(value=>{volumeValue.text=Mathf.RoundToInt(value*100)+"%";AudioListener.volume=value;PlayerPrefs.SetFloat("SavorPinoy.Volume",value);});
-        PrototypeUI.Text("BrightnessLabel",options,"Brightness",0,-20,700,65,32);
-        Slider bright=PrototypeUI.HeatSlider(options,0,-90,600);bright.gameObject.name="BrightnessSlider";bright.minValue=.4f;bright.maxValue=1;bright.value=PlayerPrefs.GetFloat("SavorPinoy.Brightness",1);
-        TMP_Text brightValue=PrototypeUI.Text("BrightnessValue",options,Mathf.RoundToInt(bright.value*100)+"%",330,-20,130,65,30);
+        PrototypeUI.Text("BrightnessLabel",options,"Brightness",0,-15,700,60,32).fontStyle=FontStyles.Bold;
+        Slider bright=PrototypeUI.HeatSlider(options,-35,-85,540);bright.gameObject.name="BrightnessSlider";bright.minValue=.4f;bright.maxValue=1;bright.value=PlayerPrefs.GetFloat("SavorPinoy.Brightness",1);
+        TMP_Text brightValue=PrototypeUI.Text("BrightnessValue",options,Mathf.RoundToInt(bright.value*100)+"%",315,-85,120,60,28);brightValue.fontStyle=FontStyles.Bold;
         bright.onValueChanged.AddListener(value=>{brightValue.text=Mathf.RoundToInt(value*100)+"%";ScreenBrightness.Apply(value);PlayerPrefs.SetFloat("SavorPinoy.Brightness",value);});
-        PrototypeUI.Button("CloseOptions",options,"Back",0,-245,320,80,()=>{PlayerPrefs.Save();options.gameObject.SetActive(false);});
+        PrototypeUI.Button("CloseOptions",options,"Back",0,-235,320,76,()=>{PlayerPrefs.Save();options.gameObject.SetActive(false);});
     }
     private Canvas menuCanvas;
     // The scene's own canvas; the brightness overlay adds a second canvas that must not be picked up here.

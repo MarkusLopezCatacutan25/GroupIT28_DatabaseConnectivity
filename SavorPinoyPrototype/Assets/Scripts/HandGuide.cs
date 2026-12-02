@@ -22,12 +22,18 @@ public sealed class HandGraphic : MaskableGraphic
             }
             else
             {
-                Capsule(m,new Vector2(0,-10),new Vector2(0,-72),13+o,c);
-                Disc(m,new Vector2(23,-82),12+o,cs);Disc(m,new Vector2(36,-91),12+o,cs);Disc(m,new Vector2(45,-104),11+o,cs);
-                Capsule(m,new Vector2(-28,-100),new Vector2(-12,-80),11+o,c);
+                // Pointing hand: the INDEX finger rises from the left edge of a closed fist,
+                // the other fingers are curled knuckles to its right, and the thumb wraps the front.
+                Capsule(m,new Vector2(0,-8),new Vector2(0,-84),12+o,c);
+                Ellipse(m,new Vector2(20,-104),36+o,30+o,c);
+                Quad(m,-12-o,-124-o,52+o,-84+o,c);
+                Disc(m,new Vector2(22,-80),11+o,c);Disc(m,new Vector2(38,-84),11+o,c);Disc(m,new Vector2(51,-93),10+o,c);
+                Capsule(m,new Vector2(-12,-112),new Vector2(18,-100),10+o,pass==0?Outline:Shade);
+                Quad(m,-16-o,-152-o,54+o,-126+o,pass==0?Outline:Cuff);
+                continue;
             }
-            Ellipse(m,new Vector2(Open?-2:10,-104),37+o,33+o,c);
-            Quad(m,(Open?-34:-20)-o,-152-o,(Open?30:40)+o,-128+o,pass==0?Outline:Cuff);
+            Ellipse(m,new Vector2(-2,-104),37+o,33+o,c);
+            Quad(m,-34-o,-152-o,30+o,-128+o,pass==0?Outline:Cuff);
         }
         if(Pressed){Ring(m,Vector2.zero,24,5,new Color(1,.95f,.55f,.95f));Ring(m,Vector2.zero,38,3,new Color(1,.95f,.55f,.6f));}
     }
@@ -49,26 +55,46 @@ public sealed class HandGraphic : MaskableGraphic
     }
 }
 
-// Animated demonstration hand: shows the gesture the player should make (tap, drag, slice, rub),
-// waits while the player is touching the screen, and comes back after a short idle pause.
+// Animated demonstration hand: uses HandPoint.png when available so the fingertip at top-center
+// touches the target, and falls back to the procedural HandGraphic if missing.
 public sealed class HandGuide : MonoBehaviour
 {
     public enum Motion { None, Tap, Drag, Rub, Circle }
-    private RectTransform rect;private HandGraphic hand;private CanvasGroup fade;
+    private RectTransform rect,visual;private HandGraphic fallbackHand;private Image spriteHand;private CanvasGroup fade;
     private Motion motion;private Vector2 from,to;private float time,idle;
+    private static Sprite cachedPoint;
     public float IdleDelay=1.2f;
     public bool Visible=>motion!=Motion.None&&fade.alpha>.01f;
+    public static Sprite PointSprite()
+    {
+        if(cachedPoint)return cachedPoint;
+        var tex=Resources.Load<Texture2D>("Art/HandPoint");
+        if(tex)cachedPoint=Sprite.Create(tex,new Rect(0,0,tex.width,tex.height),new Vector2(.5f,1f),100,0,SpriteMeshType.FullRect);
+        return cachedPoint;
+    }
     public static HandGuide Create(string name,Transform parent)
     {
-        RectTransform r=PrototypeUI.Rect(name,parent,0,0,130,160);r.pivot=new Vector2(.5f,1);
+        RectTransform r=PrototypeUI.Rect(name,parent,0,0,98,158);r.pivot=new Vector2(.5f,1);
         var guide=r.gameObject.AddComponent<HandGuide>();guide.rect=r;
-        var g=PrototypeUI.Rect("Hand",r,0,0,130,160);g.pivot=new Vector2(.5f,1);g.anchorMin=g.anchorMax=new Vector2(.5f,1);g.anchoredPosition=Vector2.zero;
-        guide.hand=g.gameObject.AddComponent<HandGraphic>();guide.hand.raycastTarget=false;
+        Sprite s=PointSprite();
+        var g=PrototypeUI.Rect("Hand",r,0,0,s?98:130,s?158:160);g.pivot=new Vector2(.5f,1);g.anchorMin=g.anchorMax=new Vector2(.5f,1);g.anchoredPosition=Vector2.zero;
+        guide.visual=g;
+        if(s)
+        {
+            var img=g.gameObject.AddComponent<Image>();img.sprite=s;img.preserveAspect=true;img.raycastTarget=false;
+            guide.spriteHand=img;
+        }
+        else
+        {
+            guide.fallbackHand=g.gameObject.AddComponent<HandGraphic>();guide.fallbackHand.raycastTarget=false;
+        }
         guide.fade=r.gameObject.AddComponent<CanvasGroup>();guide.fade.blocksRaycasts=false;guide.fade.interactable=false;guide.fade.alpha=0;return guide;
     }
     public void Show(Motion m,Vector2 a,Vector2 b=default(Vector2))
     {
-        if(m==motion&&a==from&&b==to)return;motion=m;from=a;to=m==Motion.Drag?b:a;time=0;hand.Open=m==Motion.Rub;hand.SetVerticesDirty();transform.SetAsLastSibling();
+        if(m==motion&&a==from&&b==to)return;motion=m;from=a;to=m==Motion.Drag?b:a;time=0;
+        if(fallbackHand){fallbackHand.Open=m==Motion.Rub;fallbackHand.SetVerticesDirty();}
+        transform.SetAsLastSibling();
     }
     public void Hide(){motion=Motion.None;}
     private static bool Touching()
@@ -88,16 +114,16 @@ public sealed class HandGuide : MonoBehaviour
             case Motion.Tap:{float t=Mathf.Repeat(time,1.2f);pressed=t>.35f&&t<.6f;p=from+new Vector2(18,-18)*(pressed?0:Mathf.Clamp01(1-Mathf.Abs(t-.47f)*3));break;}
             case Motion.Drag:
             {
-                // Press at the start, slide to the end, lift and fade back to the start.
-                float t=Mathf.Repeat(time,2.4f);pressed=t>.35f&&t<1.75f;
+                // Press at the start, slide to the end, pause briefly over the target, then lift and fade out.
+                float t=Mathf.Repeat(time,2.75f);pressed=t>.35f&&t<2.05f;
                 float k=Mathf.SmoothStep(0,1,Mathf.Clamp01((t-.5f)/1.15f));p=Vector2.Lerp(from,to,k);
-                fade.alpha=Mathf.Min(fade.alpha,t>2.1f?Mathf.Clamp01((2.4f-t)/.3f):t<.2f?t/.2f:1);break;
+                fade.alpha=Mathf.Min(fade.alpha,t>2.35f?Mathf.Clamp01((2.75f-t)/.4f):t<.2f?t/.2f:1);break;
             }
             case Motion.Circle:{pressed=true;float a=time*5;p=from+new Vector2(Mathf.Cos(a)*70,Mathf.Sin(a)*28);break;}
             case Motion.Rub:{p=from+new Vector2(Mathf.Sin(time*9)*34,Mathf.Cos(time*18)*6);angle=Mathf.Sin(time*9)*12;break;}
         }
         rect.anchoredPosition=p;rect.localRotation=Quaternion.Euler(0,0,angle);
-        if(hand.Pressed!=pressed){hand.Pressed=pressed;hand.SetVerticesDirty();}
-        hand.rectTransform.localScale=Vector3.one*(pressed?.92f:1);
+        if(fallbackHand&&fallbackHand.Pressed!=pressed){fallbackHand.Pressed=pressed;fallbackHand.SetVerticesDirty();}
+        visual.localScale=Vector3.one*(pressed?.92f:1);
     }
 }

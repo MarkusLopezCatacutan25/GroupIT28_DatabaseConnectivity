@@ -40,7 +40,7 @@ public sealed class CookingResultView
         burntFood=art.Draw("BurntFoodIllustration",panel,art.IngredientSprite(recipe.MainIngredient,true),-645,155,155,80);burntFood.raycastTarget=false;
         stars=PrototypeUI.Rect("ResultStars",panel,-210,180,310,85).gameObject.AddComponent<RatingStarsGraphic>();stars.raycastTarget=false;
         score=Text("ResultScore",panel,"",-210,95,370,80,56,true);
-        mode=Text("ResultMode",panel,"",-210,25,420,60,24);
+        mode=Text("ResultMode",panel,"",-210,15,460,90,23);mode.enableAutoSizing=true;mode.fontSizeMin=17;mode.fontSizeMax=23;
         string[] names={"Knife accuracy","Recipe steps","Heat control"};
         for(int i=0;i<3;i++){
             float y=-35-i*80;
@@ -109,7 +109,7 @@ public sealed class CookingResultView
         platedDish.gameObject.SetActive(correctResult);practiceImage.gameObject.SetActive(!correctResult);
         bool burnt=CookingVesselPresentation.Burnt(attempt);practiceImage.color=burnt?CookingVesselPresentation.VesselTint(attempt):Color.white;
         burntFood.gameObject.SetActive(burnt);burntFood.color=CookingVesselPresentation.FoodTint(attempt);stars.SetStars(attempt.Stars);
-        score.text=attempt.FinalScore.ToString("N0")+" pts";mode.text=attempt.Stars+" of 3 stars  |  "+(attempt.TimedChallenge?"Timed challenge":"Guided practice")+"\n"+(attempt.TimedChallenge?"Ranked score":"Practice, not ranked")+"  |  Trivia bonus x"+attempt.Multiplier.ToString("0.##");
+        score.text=attempt.FinalScore.ToString("N0")+" pts";mode.text=attempt.Stars+" of 3 stars  |  "+(attempt.TimedChallenge?"Timed challenge":"Guided practice")+"\n"+(attempt.TimedChallenge?"Ranked score":"Practice, not ranked")+"\nTrivia bonus x"+attempt.Multiplier.ToString("0.##");
         int[] values={attempt.CuttingScore,attempt.SequenceScore,attempt.ThermalScore};
         for(int i=0;i<3;i++){skillFills[i].sizeDelta=new Vector2(780*Mathf.Clamp01(values[i]/2500f),13);skillValues[i].text=i==0?Mathf.RoundToInt((float)attempt.CuttingAccuracy*100)+"% accurate":i==1?(attempt.Mistakes==0?"No mistakes":attempt.Mistakes==1?"1 mistake":attempt.Mistakes+" mistakes"):(attempt.ScorchWarnings==0?"No overheating":attempt.ScorchWarnings==1?"1 heat warning":attempt.ScorchWarnings+" heat warnings");}
         panel.Find("TimeSummary").GetComponent<TMP_Text>().text="Preparation time "+Clock(attempt.PrepElapsed)+"   |   Cooking time "+Clock(attempt.CookElapsed)+"\nPoints lost to mistakes: "+attempt.Penalties;
@@ -124,8 +124,8 @@ public sealed class CookingResultView
         SaveButton.interactable=!save.Busy&&!confirmed;
         SaveButton.GetComponentInChildren<TMP_Text>().text=save.Busy?(save.State==AttemptSaveState.ReadingBack?"Checking saved result...":"Saving result..."):confirmed?"Result saved":save.State==AttemptSaveState.Error?"Retry save":correctResult?"Save result":"Save practice result";
         ContinueButton.interactable=save.CanContinue;nextProvinceButton.interactable=save.CanContinue;
-        ContinueButton.image.color=save.CanContinue?Green:new Color(.79f,.70f,.52f);
-        ContinueButton.GetComponentInChildren<TMP_Text>().text=!correctResult?"Complete recipe to unlock":confirmed?"Continue / next province":"Save first to continue";
+        ContinueButton.image.color=save.CanContinue?Green:new Color(.62f,.60f,.56f);ContinueButton.GetComponentInChildren<TMP_Text>().color=save.CanContinue?Cream:new Color(.30f,.28f,.26f);
+        ContinueButton.GetComponentInChildren<TMP_Text>().text=!correctResult?"Locked: finish the recipe first":confirmed?"Continue / next province":"Locked: save your result first";
         if(!correctResult){statusHeading.text="TRY THE RECIPE AGAIN";status.text=(confirmed?"Your practice result is saved.\n\n":"")+improvement;statusHeading.color=Ink;}
         else if(mismatch){statusHeading.text="PROFILE CHANGED";status.text="This result belongs to your previous guest profile. Sign back into that profile to verify its save.";statusHeading.color=new Color(.58f,.18f,.10f);}
         else if(save.Busy){statusHeading.text="SAVING YOUR RESULT";status.text=save.State==AttemptSaveState.ReadingBack?"Your result reached the database. Checking it before unlocking the next province...":"Keep this screen open while we save your result.";statusHeading.color=Green;}

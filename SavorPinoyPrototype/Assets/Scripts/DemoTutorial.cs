@@ -59,11 +59,20 @@ public sealed class DemoTutorial : MonoBehaviour
         var bg=PrototypeUI.Panel("DemoTag",parent,x,y,w,44,new Color(.20f,.10f,.04f,.92f));bg.raycastTarget=false;
         var t=PrototypeUI.Text("DemoTagText",bg.transform,text,0,0,w-12,42,size);t.color=Parchment;t.fontStyle=FontStyles.Bold;return t;
     }
-    private static HandGraphic Hand(RectTransform parent,bool open=false)
+    private sealed class HandView
     {
-        var r=PrototypeUI.Rect("DemoHand",parent,0,0,130,160);r.pivot=new Vector2(.5f,1);var h=r.gameObject.AddComponent<HandGraphic>();h.raycastTarget=false;h.Open=open;return h;
+        public RectTransform Root;public HandGraphic Graphic;
     }
-    private static void Press(HandGraphic h,bool pressed){if(h.Pressed!=pressed){h.Pressed=pressed;h.SetVerticesDirty();}h.rectTransform.localScale=Vector3.one*(pressed?.92f:1);}
+    private HandView Hand(RectTransform parent)
+    {
+        Sprite s=HandGuide.PointSprite();
+        var r=PrototypeUI.Rect("DemoHand",parent,0,0,s?98:130,s?158:160);r.pivot=new Vector2(.5f,1);
+        var hv=new HandView{Root=r};
+        if(s){var img=r.gameObject.AddComponent<Image>();img.sprite=s;img.preserveAspect=true;img.raycastTarget=false;}
+        else{hv.Graphic=r.gameObject.AddComponent<HandGraphic>();hv.Graphic.raycastTarget=false;}
+        return hv;
+    }
+    private static void Press(HandView h,bool pressed){if(h.Graphic!=null&&h.Graphic.Pressed!=pressed){h.Graphic.Pressed=pressed;h.Graphic.SetVerticesDirty();}h.Root.localScale=Vector3.one*(pressed?.92f:1);}
     private static KitchenCueGraphic Ring(RectTransform parent,float x,float y,float w,float h,Color c)
     {var g=PrototypeUI.Rect("DemoRing",parent,x,y,w,h).gameObject.AddComponent<KitchenCueGraphic>();g.color=c;g.raycastTarget=false;return g;}
 
@@ -85,7 +94,7 @@ public sealed class DemoTutorial : MonoBehaviour
             rings[3].color=t>3.9f?new Color(1,.35f,.3f):new Color(1,.83f,.30f);wrong.transform.parent.gameObject.SetActive(t>3.9f);
             float slot=Mathf.Clamp(t/1.1f,0,3.99f);int k=Mathf.Min(3,(int)slot);float f=slot-k;
             Vector2 at=new Vector2(x[k],20);Vector2 from=k==0?new Vector2(-480,-230):new Vector2(x[k-1],20);
-            hand.rectTransform.anchoredPosition=Vector2.Lerp(from,at,Seg(f,0,.55f))+new Vector2(20,-10);Press(hand,f>.6f&&f<.85f&&k<3||k==3&&f>.6f&&f<.85f);
+            hand.Root.anchoredPosition=Vector2.Lerp(from,at,Seg(f,0,.55f))+new Vector2(20,-10);Press(hand,f>.6f&&f<.85f&&k<3||k==3&&f>.6f&&f<.85f);
         };
         return p;
     }
@@ -98,7 +107,10 @@ public sealed class DemoTutorial : MonoBehaviour
         var stream=Pic(r,art.Loose("PourStream"),mouthX,mouthY,40,mouthY-itemY-30);stream.rectTransform.pivot=new Vector2(.5f,1);stream.rectTransform.anchoredPosition=new Vector2(mouthX,mouthY);stream.color=new Color(.62f,.84f,1f,.85f);
         if(stream.sprite){stream.type=Image.Type.Filled;stream.fillMethod=Image.FillMethod.Vertical;stream.fillOrigin=(int)Image.OriginVertical.Top;}
         var item=Pic(r,art.IngredientSprite("bellpepper",false),-470,-120,190,150);
-        var hands=new[]{Hand(r,true),Hand(r,true)};hands[1].rectTransform.localScale=new Vector3(-1,1,1);
+        Sprite scrubArt=art.Loose("HandsScrub");
+        Image scrubImg=scrubArt?Pic(r,scrubArt,itemX,itemY+50,195,205):null;
+        RectTransform[] hands=null;
+        if(!scrubImg){hands=new RectTransform[2];for(int i=0;i<2;i++){var hr=PrototypeUI.Rect("DemoWash"+i,r,0,0,130,160);hr.pivot=new Vector2(.5f,1);var hg=hr.gameObject.AddComponent<HandGraphic>();hg.Open=true;hg.raycastTarget=false;if(i==1)hr.localScale=new Vector3(-1,1,1);hands[i]=hr;}}
         var grab=Hand(r);
         var cheer=PrototypeUI.Text("Clean",r,"MALINIS NA!",itemX,itemY+150,440,70,44);cheer.color=new Color(.08f,.45f,.78f);cheer.fontStyle=FontStyles.Bold;
         Tag(r,"DRAG HERE",itemX,itemY-90,200,22);
@@ -106,10 +118,13 @@ public sealed class DemoTutorial : MonoBehaviour
         {
             float move=Seg(t,.4f,1.6f);Vector2 pos=Vector2.Lerp(new Vector2(-470,-120),new Vector2(itemX,itemY),move);
             bool washing=t>1.7f&&t<4f;item.rectTransform.anchoredPosition=washing?pos+new Vector2(Mathf.Sin(t*14)*12,0):pos;item.rectTransform.localRotation=Quaternion.Euler(0,0,washing?Mathf.Sin(t*10)*8:0);
-            grab.gameObject.SetActive(t<1.7f);grab.rectTransform.anchoredPosition=pos+new Vector2(15,-45);Press(grab,t>.3f&&t<1.65f);
-            float flow=Mathf.Clamp01((t-1.7f)*5)*Mathf.Clamp01((4f-t)*5);if(stream.sprite)stream.fillAmount=flow;else stream.rectTransform.sizeDelta=new Vector2(14,(mouthY-itemY-30)*flow);
-            for(int i=0;i<2;i++){float side=i==0?-1:1,rub=Mathf.Sin(t*Mathf.PI*5+i*Mathf.PI)*18;hands[i].gameObject.SetActive(washing);
-                hands[i].rectTransform.anchoredPosition=new Vector2(itemX+side*(58+rub),itemY+75+Mathf.Cos(t*Mathf.PI*5)*6);hands[i].rectTransform.localRotation=Quaternion.Euler(0,0,side*-(28+rub*.4f));}
+            grab.Root.gameObject.SetActive(t<1.7f);grab.Root.anchoredPosition=pos+new Vector2(15,-45);Press(grab,t>.3f&&t<1.65f);
+            float flow=scrubImg?0:Mathf.Clamp01((t-1.7f)*5)*Mathf.Clamp01((4f-t)*5);
+            stream.gameObject.SetActive(!scrubImg&&washing);
+            if(stream.sprite)stream.fillAmount=flow;else stream.rectTransform.sizeDelta=new Vector2(14,(mouthY-itemY-30)*flow);
+            if(scrubImg){scrubImg.gameObject.SetActive(washing);scrubImg.rectTransform.anchoredPosition=new Vector2(itemX+Mathf.Sin(t*Mathf.PI*5)*14,itemY+55+Mathf.Cos(t*Mathf.PI*5)*5);scrubImg.rectTransform.localRotation=Quaternion.Euler(0,0,Mathf.Sin(t*Mathf.PI*5)*7);}
+            else for(int i=0;i<2;i++){float side=i==0?-1:1,rub=Mathf.Sin(t*Mathf.PI*5+i*Mathf.PI)*18;hands[i].gameObject.SetActive(washing);
+                hands[i].anchoredPosition=new Vector2(itemX+side*(58+rub),itemY+75+Mathf.Cos(t*Mathf.PI*5)*6);hands[i].localRotation=Quaternion.Euler(0,0,side*-(28+rub*.4f));}
             cheer.gameObject.SetActive(t>4f);cheer.rectTransform.localScale=Vector3.one*(1+.25f*Mathf.Sin(Mathf.Clamp01((t-4f)*2.5f)*Mathf.PI));
         };
         return p;
@@ -129,7 +144,7 @@ public sealed class DemoTutorial : MonoBehaviour
             float m=Seg(t,.5f,1.9f);Vector2 pos=Vector2.Lerp(new Vector2(-330,-10),new Vector2(330,-10),m);
             bool held=t>.35f&&t<2.05f;item.rectTransform.anchoredPosition=pos+(held?new Vector2(0,30):Vector2.zero);item.rectTransform.localScale=Vector3.one*(held?1.1f:1);
             item.sprite=t>2.1f?art.Atlas(1):art.Atlas(0);
-            hand.rectTransform.anchoredPosition=pos+new Vector2(20,-40);Press(hand,held);hand.gameObject.SetActive(t<2.6f);
+            hand.Root.anchoredPosition=pos+new Vector2(20,-40);Press(hand,held);hand.Root.gameObject.SetActive(t<2.6f);
             ring.color=t>2.05f?new Color(.45f,1,.55f):new Color(1,.85f,.38f);label.text=t>2.05f?"DONE!":"REMOVE SKIN";
         };
         return p;
@@ -149,8 +164,8 @@ public sealed class DemoTutorial : MonoBehaviour
         p.Animate=t=>
         {
             float m=Seg(t,.7f,1.9f);Vector2 tip=Vector2.Lerp(new Vector2(0,110),new Vector2(0,-150),m);
-            bool cutting=t>.55f&&t<2f;hand.rectTransform.anchoredPosition=(t<.55f?Vector2.Lerp(new Vector2(250,-200),new Vector2(0,110),Seg(t,0,.5f)):tip)+new Vector2(0,0);Press(hand,cutting);
-            knife.rectTransform.anchoredPosition=hand.rectTransform.anchoredPosition+new Vector2(-55,45);knife.rectTransform.localRotation=Quaternion.Euler(0,0,cutting?-8:0);
+            bool cutting=t>.55f&&t<2f;hand.Root.anchoredPosition=(t<.55f?Vector2.Lerp(new Vector2(250,-200),new Vector2(0,110),Seg(t,0,.5f)):tip)+new Vector2(0,0);Press(hand,cutting);
+            knife.rectTransform.anchoredPosition=hand.Root.anchoredPosition+new Vector2(-55,45);knife.rectTransform.localRotation=Quaternion.Euler(0,0,cutting?-8:0);
             bool done=t>=2f;pieces.gameObject.SetActive(done);pieces.rectTransform.localScale=Vector3.one*(done?1+.12f*Mathf.Sin(Mathf.Clamp01((t-2f)*4)*Mathf.PI):1);
             food.fillAmount=1;count.text=done?"CUT 1 OF 3":"CUT 0 OF 3";
         };
@@ -159,7 +174,7 @@ public sealed class DemoTutorial : MonoBehaviour
     // ---------- 5. Cook ----------
     private Page Cook()
     {
-        var p=NewPage("PageCook","5. HEAT THE PAN AND ADD IN ORDER","Turn the <b>stove knob</b> until the heat is between <b>60 and 85</b>. Then drag the <b>numbered</b> ingredients into the pan, one by one: 1, 2, 3...",5.4f,out var r);
+        var p=NewPage("PageCook","5. HEAT THE PAN AND ADD IN ORDER","Tap <b>Adjust heat</b>, then turn the <b>stove knob</b> until the heat is between <b>60 and 85</b>. Then drag the <b>numbered</b> ingredients into the pan, one by one: 1, 2, 3...",5.4f,out var r);
         var plan=RecipePlan.Lomi;var wok=Pic(r,art.Vessel(plan),-60,-30,560,330);
         var flame=PrototypeUI.Rect("Flame",r,-60,-150,330,60).gameObject.AddComponent<StoveFlameGraphic>();flame.Arc=true;flame.raycastTarget=false;flame.transform.SetSiblingIndex(wok.transform.GetSiblingIndex());
         var plate=PrototypeUI.Rect("KnobPlate",r,470,-130,220,220).gameObject.AddComponent<StoveKnobGraphic>();plate.Plate=true;plate.raycastTarget=false;
@@ -176,7 +191,7 @@ public sealed class DemoTutorial : MonoBehaviour
             items[0].gameObject.SetActive(t<4.1f);items[0].rectTransform.anchoredPosition=Vector2.Lerp(start,inPan,drag)+(t>2.4f&&t<4f?new Vector2(0,30):Vector2.zero);
             items[0].rectTransform.localScale=Vector3.one*Mathf.Lerp(1,.6f,Seg(t,3.6f,4.1f));
             Vector2 hp=t<1.7f?new Vector2(470,-60)+new Vector2(Mathf.Sin(turn*Mathf.PI*.6f)*60,-turn*40):t<2.4f?Vector2.Lerp(new Vector2(470,-100),start,Seg(t,1.7f,2.4f)):Vector2.Lerp(start,inPan,drag);
-            hand.rectTransform.anchoredPosition=hp+(t>=1.7f?new Vector2(15,-40):Vector2.zero);Press(hand,t>.35f&&t<1.65f||t>2.45f&&t<3.95f);hand.gameObject.SetActive(t<4.4f);
+            hand.Root.anchoredPosition=hp+(t>=1.7f?new Vector2(15,-40):Vector2.zero);Press(hand,t>.35f&&t<1.65f||t>2.45f&&t<3.95f);hand.Root.gameObject.SetActive(t<4.4f);
         };
         return p;
     }
@@ -198,7 +213,7 @@ public sealed class DemoTutorial : MonoBehaviour
             else sp=Vector2.Lerp(new Vector2(-200,40),new Vector2(420,-90),Seg(t,3.6f,4.8f));
             flame.Level=t<3.1f?.6f:Mathf.Lerp(.6f,0,Seg(t,3.1f,3.4f));
             sandok.rectTransform.anchoredPosition=sp+new Vector2(-40,40);sandok.rectTransform.localRotation=Quaternion.Euler(0,0,stirring?Mathf.Sin(t*12)*15-25:-15);
-            hand.rectTransform.anchoredPosition=sp+new Vector2(20,-5);Press(hand,t<4.9f);
+            hand.Root.anchoredPosition=sp+new Vector2(20,-5);Press(hand,t<4.9f);
             food.gameObject.SetActive(t<4.8f);food.rectTransform.localRotation=Quaternion.Euler(0,0,stirring?Mathf.Sin(t*8)*3:0);
             served.gameObject.SetActive(t>=4.8f);plate.Glow=t>3.4f&&t<4.8f;plate.SetVerticesDirty();
             state.text=stirring?"STIRRING...":t<3.4f?"FLAME OFF":t<4.8f?"SCOOP TO THE PLATE":"SERVED!";

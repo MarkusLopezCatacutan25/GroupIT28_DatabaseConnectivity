@@ -42,6 +42,9 @@ public sealed class CookingAttempt
     public double StirTime { get; private set; }
     public bool Stirring => StirTime > 0;
     public bool NeedsStir => Phase == CookingPhase.Sear && Recipe.StirAllowed && StirTime <= 0;
+    public bool LidRemoved { get; private set; }
+    public bool IsCovered => Phase == CookingPhase.Simmer && !LidRemoved;
+    public bool CanStirNow => !Terminal && Phase >= CookingPhase.HeatPot && !IsCovered && ((Phase == CookingPhase.Sear || Phase == CookingPhase.Simmer) ? Recipe.StirAllowed : Phase > CookingPhase.HeatPot && Phase < CookingPhase.Plate);
     public string WrongIngredient { get; private set; }
     public int WrongCount { get; private set; }
     public float Multiplier { get; }
@@ -98,6 +101,21 @@ public sealed class CookingAttempt
         accuracySum += accuracy; Cuts++;Preparation.Cut();
         FinishPreparationStep();
     }
+#if UNITY_EDITOR
+    public void DevSkipPreparation(){if(Terminal||Phase>=CookingPhase.HeatPot)return;foreach(string id in Recipe.Pantry)if(id!=Recipe.Distractor)gathered.Add(id);KnifeSelected=true;Phase=CookingPhase.HeatPot;Message="(Editor test) Preparation skipped.";}
+    public void DevJumpToSink(){if(Terminal||Phase>CookingPhase.Chop)return;foreach(string id in Recipe.Pantry)if(id!=Recipe.Distractor)gathered.Add(id);KnifeSelected=true;Phase=CookingPhase.Chop;Message=Preparation.Current?.Instruction??"";}
+    public void DevJumpToFirstCut(){if(Terminal||Phase>CookingPhase.Chop)return;foreach(string id in Recipe.Pantry)if(id!=Recipe.Distractor)gathered.Add(id);KnifeSelected=true;Phase=CookingPhase.Chop;while(Preparation.Current!=null&&!Preparation.Current.IsCut)Preparation.Gesture(Preparation.Current.Id);Message=Preparation.Current?.Instruction??"";}
+    public void DevJumpToSear(){if(Terminal)return;DevSkipPreparation();Flame=.55;Heat=72;Phase=CookingPhase.Garlic;while(AdditionIndex<Recipe.SearAfter)AddToPot(Recipe.Additions[AdditionIndex]);}
+    public void DevJumpToSimmer(){if(Terminal)return;DevSkipPreparation();Flame=.55;Heat=72;AdditionIndex=Recipe.Additions.Length;Phase=CookingPhase.Simmer;LidRemoved=false;SimmerProgress=2;Message=Recipe.SimmerHint;}
+    public void DevFinishCooking(){if(Terminal)return;AdditionIndex=Recipe.Additions.Length;Flame=0;Heat=72;Phase=CookingPhase.Plate;Message="Turn heat off and plate.";}
+#endif
+    public bool CanSkipWait => !TimedChallenge && !Terminal && (Phase == CookingPhase.Sear || Phase == CookingPhase.Simmer);
+    public void SkipWait()
+    {
+        if(!CanSkipWait)return;
+        if(Phase==CookingPhase.Sear){SearProgress=4;Phase=CookingPhase.Vinegar;Message=Recipe.SearLabel.Substring(0,1)+Recipe.SearLabel.Substring(1).ToLowerInvariant()+" wait skipped. Next: "+RecipePlan.Name(ExpectedIngredient)+".";}
+        else if(Phase==CookingPhase.Simmer){SimmerProgress=SimmerSeconds;Phase=CookingPhase.Plate;Message="Simmer wait skipped. Turn the flame off and serve "+Recipe.Dish+".";}
+    }
     public void SetFlame(double value) { if (!Terminal && !double.IsNaN(value) && !double.IsInfinity(value)) Flame = Math.Max(0,Math.Min(1,value)); }
     public void AddToPot(string id)
     {
@@ -111,15 +129,27 @@ public sealed class CookingAttempt
         if(Heat<55){Message="The container is too cool. Raise the flame first.";return;}
         AdditionIndex++;
         // Same phase order for every recipe: add, add, ..., one sear/saute hold, add, ..., simmer/steam.
-        if(AdditionIndex>=Recipe.Additions.Length){Phase=CookingPhase.Simmer;Message=Recipe.SimmerHint;}
+        if(AdditionIndex>=Recipe.Additions.Length){Phase=CookingPhase.Simmer;LidRemoved=false;Message=Recipe.SimmerHint;}
         else if(AdditionIndex==Recipe.SearAfter){Phase=CookingPhase.Sear;Message=Recipe.SearHint+(Recipe.StirAllowed?" Stir with the sandok.":"");}
         else{Phase=Recipe.SearAfter>0&&AdditionIndex<Recipe.SearAfter?(AdditionIndex==1?CookingPhase.Turmeric:CookingPhase.Meat):CookingPhase.Vinegar;Message="Next: "+RecipePlan.Name(ExpectedIngredient)+".";}
     }
 
+    public void ToggleLid()
+    {
+        if(Terminal||Phase!=CookingPhase.Simmer)return;
+        if(!LidRemoved&&!Recipe.StirAllowed){WrongCount++;Message="Keep the "+Recipe.Container.ToLowerInvariant()+" covered during this simmer — leave it undisturbed.";return;}
+        LidRemoved=!LidRemoved;
+        Message=LidRemoved?"Lid removed — you can now stir gently with the sandok.":"Lid placed back on the "+Recipe.Container.ToLowerInvariant()+".";
+    }
     public void Stir()
     {
         if (Terminal || Phase < CookingPhase.HeatPot) return;
-        if (Phase == CookingPhase.Simmer && !Recipe.StirAllowed) { Error(Recipe.NoStirMessage,500,0); return; }
+        if (IsCovered) { WrongCount++; Message = Recipe.StirAllowed ? "Remove the lid first before stirring!" : "Pot is covered — leave this simmer undisturbed."; return; }
+        if ((Phase == CookingPhase.Sear || Phase == CookingPhase.Simmer) && !Recipe.StirAllowed)
+        {
+            if (Phase == CookingPhase.Simmer) { Error(Recipe.NoStirMessage,500,0); return; }
+            Message = "Do not stir — let it sear undisturbed."; return;
+        }
         StirTime = StirSeconds;
         if (Phase == CookingPhase.Sear) Message = Recipe.StirAllowed ? "Stirring with the sandok. Keep the heat in the 60-85 band." : Recipe.SearHint;
     }
@@ -163,7 +193,7 @@ public sealed class CookingAttempt
         if (Phase == CookingPhase.Simmer && Heat >= 60 && Heat <= 85)
         {
             SimmerProgress = Math.Min(SimmerSeconds,SimmerProgress+dt);
-            if (SimmerProgress >= SimmerSeconds) { Phase = CookingPhase.Plate; Message = "Simulated cooking complete. Turn the flame off and serve "+Recipe.Dish+"."; }
+            if (SimmerProgress >= SimmerSeconds) { Phase = CookingPhase.Plate; Message = "Cooking complete. Turn the flame off and serve "+Recipe.Dish+"."; }
         }
     }
     public void Plate()

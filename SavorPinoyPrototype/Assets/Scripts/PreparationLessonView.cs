@@ -9,20 +9,20 @@ using UnityEngine.UI;
 public sealed class PreparationLessonView
 {
     private readonly RectTransform group,ghostRoot,sinkStation,target;
-    private readonly Image source,ghost,example,targetPanel,washItem,washStream,washSplash;
+    private readonly Image source,ghost,example,targetPanel,washItem,washStream,washSplash,handsScrub,eggStage;
     private readonly TMP_Text instruction,stepCount,sourceLabel,targetLabel;
     private readonly GameObject arrow,sourcePlate;
     private readonly IngredientDrag gesture;
     private readonly KitchenArt art;
     private readonly Action<string> action;
     private CookingAttempt model;
-    private bool enabled,washing;
+    private bool enabled,washing,egging;
     private string stepId;
     private Coroutine wash;
     private readonly BubbleGraphic idleBubbles,washBubbles;
     private readonly SparkleGraphic cleanGlints;
     private readonly TMP_Text cleanText;
-    // Demonstration hands: two scrubbing hands at the sink and a guide hand for drag steps.
+    // Demonstration hands: two scrubbing hands at the sink (HandsScrub sprite with procedural fallback) and a guide hand for drag steps.
     private readonly RectTransform[] washHands=new RectTransform[2];
     private readonly HandGuide prepHand;
     // Sink station layout (closeup coordinates), measured from SinkStation.png (full-scene art, 16:9):
@@ -32,7 +32,9 @@ public sealed class PreparationLessonView
     public PreparationLessonView(RectTransform closeup,RectTransform design,KitchenArt art,Action<string> action)
     {
         this.art=art;this.action=action;
-        sinkStation=PrototypeUI.Rect("SinkStation",closeup,0,0,1800,1000);sinkStation.gameObject.AddComponent<RectMask2D>();
+        sinkStation=PrototypeUI.Rect("SinkStation",closeup,0,0,2200,1500);sinkStation.gameObject.AddComponent<RectMask2D>();
+        PrototypeUI.Panel("SinkSkyFill",sinkStation,0,460,2200,600,new Color(.56f,.82f,.98f)).raycastTarget=false;
+        PrototypeUI.Panel("SinkCounterFill",sinkStation,0,-560,2200,320,new Color(.42f,.24f,.11f)).raycastTarget=false;
         art.Draw("SinkStationArt",sinkStation,art.Loose("SinkStation"),0,ArtY,1800,1006,false);
         // Small moving details keep the station lively: glints on the steel and soap bubbles drifting up.
         var glints=PrototypeUI.Rect("SinkGlints",sinkStation,0,0,1800,1000).gameObject.AddComponent<SparkleGraphic>();glints.raycastTarget=false;
@@ -47,6 +49,7 @@ public sealed class PreparationLessonView
         washItem=art.Draw("SinkItem",sinkStation,null,SinkX,ItemY,240,180);
         washSplash=art.Draw("SinkSplash",sinkStation,art.Loose("PourSplash"),SinkX,ItemY-30,280,140);washSplash.color=Water;
         washStream.transform.SetSiblingIndex(washItem.transform.GetSiblingIndex()+1);
+        handsScrub=art.Draw("HandsScrubArt",sinkStation,art.Loose("HandsScrub"),SinkX,ItemY+45,250,250);handsScrub.gameObject.SetActive(false);
         for(int i=0;i<2;i++)
         {
             var h=PrototypeUI.Rect("WashHand"+i,sinkStation,SinkX,ItemY,130,160);h.pivot=new Vector2(.5f,1);
@@ -65,6 +68,7 @@ public sealed class PreparationLessonView
         group=PrototypeUI.Rect("PreparationGesture",closeup,0,-15,1050,390);
         targetPanel=PrototypeUI.Panel("PreparationTarget",group,300,0,290,230,new Color(.23f,.12f,.05f,.92f));target=targetPanel.rectTransform;
         targetLabel=PrototypeUI.Text("PreparationTargetLabel",target,"",0,0,260,160,29);targetLabel.color=new Color(1,.94f,.78f);targetLabel.fontStyle=FontStyles.Bold;
+        eggStage=art.Draw("EggBowlStage",target,null,0,0,230,200);eggStage.gameObject.SetActive(false);
         source=art.Draw("PreparationSource",group,null,-280,0,290,220);source.raycastTarget=true;
         sourcePlate=PrototypeUI.Panel("PreparationSourcePlate",group,-280,-150,390,58,new Color(.23f,.12f,.05f,.92f)).gameObject;sourcePlate.GetComponent<Image>().raycastTarget=false;
         sourceLabel=PrototypeUI.Text("PreparationSourceLabel",group,"",-280,-150,370,54,26);
@@ -79,15 +83,58 @@ public sealed class PreparationLessonView
         HoldingHand(ghost.rectTransform);
         gesture=source.gameObject.AddComponent<IngredientDrag>();gesture.Target=target;
         prepHand=HandGuide.Create("PrepHandGuide",group);
-        gesture.CanDrag=()=>enabled&&!washing&&model?.Preparation.Current!=null&&!model.Preparation.Current.IsCut;
+        gesture.CanDrag=()=>enabled&&!washing&&!egging&&model?.Preparation.Current!=null&&!model.Preparation.Current.IsCut;
         gesture.Begin=()=>{stepId=model.Preparation.Current.Id;ghost.sprite=source.sprite;ghostRoot.gameObject.SetActive(true);ghostRoot.SetAsLastSibling();return ghost.rectTransform;};
         gesture.End=(ok,point)=>
         {
             ghostRoot.gameObject.SetActive(false);
             if(!ok||!enabled||model.Preparation.Current?.Id!=stepId)return;
             if(model.Preparation.Current.Target=="SINK"){if(wash!=null)art.StopCoroutine(wash);wash=art.StartCoroutine(Wash(stepId,source.sprite));}
+            else if(stepId=="beat_egg"){if(wash!=null)art.StopCoroutine(wash);wash=art.StartCoroutine(CrackAndBeatEgg(stepId));}
+            else if(stepId=="prepare_broth"){if(wash!=null)art.StopCoroutine(wash);wash=art.StartCoroutine(SimmerBroth(stepId));}
             else action("prepare:"+stepId);
         };
+    }
+    // Animate preparing/simmering the pork broth in its pot so players see the broth process before cooking.
+    private IEnumerator SimmerBroth(string id)
+    {
+        egging=true;source.enabled=false;targetLabel.gameObject.SetActive(false);eggStage.gameObject.SetActive(true);
+        eggStage.sprite=art.IngredientSprite("broth",true);eggStage.rectTransform.anchoredPosition=Vector2.zero;
+        SavorAudio.Play("SfxPots",.6f);
+        for(float t=0;t<1;t+=Time.unscaledDeltaTime/1.35f)
+        {
+            eggStage.rectTransform.localScale=Vector3.one*(1f+.06f*Mathf.Sin(t*Mathf.PI*6));
+            eggStage.color=Color.Lerp(Color.white,new Color(1f,.94f,.76f),Mathf.Sin(t*Mathf.PI));
+            yield return null;
+        }
+        eggStage.color=Color.white;eggStage.rectTransform.localScale=Vector3.one;eggStage.gameObject.SetActive(false);
+        egging=false;source.enabled=true;wash=null;
+        if(enabled&&model.Preparation.Current?.Id==id)action("prepare:"+id);
+    }
+    // Play three egg frames inside the existing egg step (cracking -> in bowl -> beaten) with no extra whisk step.
+    private IEnumerator CrackAndBeatEgg(string id)
+    {
+        egging=true;source.enabled=false;targetLabel.gameObject.SetActive(false);eggStage.gameObject.SetActive(true);
+        Sprite crack=art.Loose("EggCracking"),inBowl=art.Loose("EggInBowl"),beaten=art.Loose("EggBeaten");
+        if(crack)
+        {
+            eggStage.sprite=crack;eggStage.rectTransform.anchoredPosition=new Vector2(0,30);
+            SavorAudio.Play("SfxChop",.7f);
+            for(float t=0;t<1;t+=Time.unscaledDeltaTime/.48f){eggStage.rectTransform.localScale=Vector3.one*(1+.08f*Mathf.Sin(t*Mathf.PI));yield return null;}
+        }
+        if(inBowl)
+        {
+            eggStage.sprite=inBowl;eggStage.rectTransform.anchoredPosition=Vector2.zero;
+            for(float t=0;t<1;t+=Time.unscaledDeltaTime/.52f){eggStage.rectTransform.localScale=Vector3.one*(.95f+.08f*Mathf.Sin(t*Mathf.PI));yield return null;}
+        }
+        if(beaten)
+        {
+            eggStage.sprite=beaten;eggStage.rectTransform.anchoredPosition=Vector2.zero;
+            for(float t=0;t<1;t+=Time.unscaledDeltaTime/.55f){eggStage.rectTransform.localRotation=Quaternion.Euler(0,0,Mathf.Sin(t*Mathf.PI*6)*8);eggStage.rectTransform.localScale=Vector3.one;yield return null;}
+        }
+        eggStage.rectTransform.localRotation=Quaternion.identity;eggStage.rectTransform.localScale=Vector3.one;eggStage.gameObject.SetActive(false);
+        egging=false;source.enabled=true;wash=null;
+        if(enabled&&model.Preparation.Current?.Id==id)action("prepare:"+id);
     }
     // A hand under the dragged copy, so a grabbed item looks held between the fingers.
     public static void HoldingHand(RectTransform item)
@@ -99,21 +146,34 @@ public sealed class PreparationLessonView
     private IEnumerator Wash(string id,Sprite item)
     {
         washing=true;source.enabled=false;SavorAudio.Play("SfxFaucet",.8f);
-        washItem.sprite=item;washItem.gameObject.SetActive(true);washStream.gameObject.SetActive(true);washSplash.gameObject.SetActive(true);washBubbles.gameObject.SetActive(true);
+        bool hasScrub=handsScrub&&handsScrub.sprite!=null;
+        washItem.sprite=item;washItem.gameObject.SetActive(true);washStream.gameObject.SetActive(!hasScrub);washSplash.gameObject.SetActive(true);washBubbles.gameObject.SetActive(true);
+        if(hasScrub){handsScrub.gameObject.SetActive(true);handsScrub.transform.SetAsLastSibling();}
         var itemRect=washItem.rectTransform;var splashRect=washSplash.rectTransform;
         for(float t=0;t<1;t+=Time.unscaledDeltaTime/1.6f)
         {
             float flow=Mathf.Clamp01(t*6)*Mathf.Clamp01((1-t)*6);
-            if(washStream.sprite)washStream.fillAmount=flow;else washStream.rectTransform.sizeDelta=new Vector2(14,(MouthY-ItemY-40)*flow);
+            if(!hasScrub)
+            {
+                if(washStream.sprite)washStream.fillAmount=flow;else washStream.rectTransform.sizeDelta=new Vector2(14,(MouthY-ItemY-40)*flow);
+            }
             itemRect.localRotation=Quaternion.Euler(0,0,Mathf.Sin(t*Mathf.PI*6)*9);
             itemRect.anchoredPosition=new Vector2(SinkX+Mathf.Sin(t*Mathf.PI*4)*18,ItemY);
             splashRect.localScale=Vector3.one*(.6f+.4f*Mathf.Abs(Mathf.Sin(t*Mathf.PI*5)))*flow;
-            // Two hands rub the item under the water.
-            for(int i=0;i<2;i++){float side=i==0?-1:1,rub=Mathf.Sin(t*Mathf.PI*10+i*Mathf.PI)*22;washHands[i].gameObject.SetActive(true);washHands[i].SetAsLastSibling();
-                washHands[i].anchoredPosition=new Vector2(SinkX+side*(70+rub),ItemY+95+Mathf.Cos(t*Mathf.PI*10)*8);washHands[i].localRotation=Quaternion.Euler(0,0,side*-(28+rub*.4f));}
+            if(hasScrub)
+            {
+                handsScrub.rectTransform.anchoredPosition=new Vector2(SinkX+Mathf.Sin(t*Mathf.PI*10)*18,ItemY+75+Mathf.Cos(t*Mathf.PI*10)*6);
+                handsScrub.rectTransform.localRotation=Quaternion.Euler(0,0,Mathf.Sin(t*Mathf.PI*10)*7);
+            }
+            else
+            {
+                for(int i=0;i<2;i++){float side=i==0?-1:1,rub=Mathf.Sin(t*Mathf.PI*10+i*Mathf.PI)*22;washHands[i].gameObject.SetActive(true);washHands[i].SetAsLastSibling();
+                    washHands[i].anchoredPosition=new Vector2(SinkX+side*(70+rub),ItemY+95+Mathf.Cos(t*Mathf.PI*10)*8);washHands[i].localRotation=Quaternion.Euler(0,0,side*-(28+rub*.4f));}
+            }
             yield return null;
         }
-        itemRect.localRotation=Quaternion.identity;washStream.gameObject.SetActive(false);washSplash.gameObject.SetActive(false);foreach(var h in washHands)h.gameObject.SetActive(false);
+        itemRect.localRotation=Quaternion.identity;washStream.gameObject.SetActive(false);washSplash.gameObject.SetActive(false);
+        if(handsScrub)handsScrub.gameObject.SetActive(false);foreach(var h in washHands)h.gameObject.SetActive(false);
         cleanGlints.gameObject.SetActive(true);cleanText.gameObject.SetActive(true);
         for(float t=0;t<1;t+=Time.unscaledDeltaTime/.8f)
         {
@@ -140,14 +200,14 @@ public sealed class PreparationLessonView
         sourceLabel.text=step.Id=="hands"?"DRAG: SOAP":step.Id=="clean_after_meat"?"DRAG: KNIFE & BOARD":"DRAG: "+RecipePlan.Name(step.Ingredient).ToUpperInvariant();
         // Sink steps: item on the counter at the left, basin as the drop target. Other steps keep the board layout.
         Place(source.rectTransform,atSink?-640:-280,atSink?-150:0,atSink?230:290,atSink?180:220);
-        Place((RectTransform)sourcePlate.transform,atSink?-640:-280,atSink?-280:-150,390,58);Place(sourceLabel.rectTransform,atSink?-640:-280,atSink?-280:-150,370,54);
+        Place((RectTransform)sourcePlate.transform,atSink?-640:-280,atSink?-30:-150,390,58);Place(sourceLabel.rectTransform,atSink?-640:-280,atSink?-30:-150,370,54);
         Place(target,atSink?BasinX:300,atSink?BasinY:0,atSink?BasinW:290,atSink?BasinH:230);
-        targetPanel.color=atSink?new Color(1,1,1,0):new Color(.23f,.12f,.05f,.92f);targetLabel.gameObject.SetActive(!atSink);arrow.SetActive(!atSink);
+        targetPanel.color=atSink?new Color(1,1,1,0):new Color(.23f,.12f,.05f,.92f);targetLabel.gameObject.SetActive(!atSink&&!egging);arrow.SetActive(!atSink);
         targetLabel.text=step.Target??(step.Id.StartsWith("meat_board",StringComparison.Ordinal)?"RAW-MEAT STATION":step.Id=="separate"?"SEPARATE CLOVES":"REMOVE SKIN");
         example.sprite=atSink?null:step.Id=="separate"?art.Atlas(0):step.Id=="peel_garlic"?art.Atlas(1):step.Id=="peel_carrot"?art.Loose("CarrotPeeled"):step.Id=="beat_egg"?art.Loose("EggBeaten"):null;
         example.gameObject.SetActive(example.sprite);
         source.color=Color.Lerp(Color.white,new Color(1,.9f,.67f),attempt.Preparation.Repetition/(float)step.Repetitions);
-        if(interactive&&!washing&&!step.IsCut)prepHand.Show(HandGuide.Motion.Drag,source.rectTransform.anchoredPosition,target.anchoredPosition);else prepHand.Hide();
+        if(interactive&&!washing&&!egging&&!step.IsCut)prepHand.Show(HandGuide.Motion.Drag,source.rectTransform.anchoredPosition,target.anchoredPosition);else prepHand.Hide();
     }
     private static void Place(RectTransform r,float x,float y,float w,float h){r.anchoredPosition=new Vector2(x,y);r.sizeDelta=new Vector2(w,h);}
     private static Sprite Pick(Sprite first,Sprite fallback)=>first?first:fallback;
@@ -155,7 +215,8 @@ public sealed class PreparationLessonView
     {
         gesture.Cancel();ghostRoot.gameObject.SetActive(false);
         if(wash!=null){art.StopCoroutine(wash);wash=null;}
-        foreach(var h in washHands)if(h)h.gameObject.SetActive(false);
+        if(handsScrub)handsScrub.gameObject.SetActive(false);foreach(var h in washHands)if(h)h.gameObject.SetActive(false);
+        if(egging){egging=false;source.enabled=true;if(eggStage){eggStage.gameObject.SetActive(false);eggStage.rectTransform.localScale=Vector3.one;eggStage.rectTransform.localRotation=Quaternion.identity;}}
         if(washing){washing=false;source.enabled=true;washItem.gameObject.SetActive(false);washStream.gameObject.SetActive(false);washSplash.gameObject.SetActive(false);washBubbles.gameObject.SetActive(false);cleanGlints.gameObject.SetActive(false);cleanText.gameObject.SetActive(false);washItem.rectTransform.localScale=Vector3.one;}
     }
 }

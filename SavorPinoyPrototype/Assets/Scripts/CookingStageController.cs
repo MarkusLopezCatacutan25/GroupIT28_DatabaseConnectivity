@@ -36,7 +36,8 @@ public sealed class CookingStageController : MonoBehaviour
         else switch(action)
         {
             case "knife":attempt.ChooseKnife();break;case "spoon":attempt.ChooseWrongTool();break;
-            case "warm":view.OpenStove();break;case "stir":attempt.Stir();break;case "plate":attempt.Plate();break;
+            case "warm":view.OpenStove();break;case "stir":attempt.Stir();break;case "lid":attempt.ToggleLid();break;case "plate":attempt.Plate();break;
+            case "skip_wait":attempt.SkipWait();break;
         }
         Render();
     }
@@ -45,12 +46,37 @@ public sealed class CookingStageController : MonoBehaviour
     private void Update()
     {
         if(view==null||attempt==null)return;view.FitIfNeeded();
+#if UNITY_EDITOR
+        var kb=UnityEngine.InputSystem.Keyboard.current;
+        if(kb!=null)
+        {
+            if(kb.f7Key.wasPressedThisFrame||kb.digit2Key.wasPressedThisFrame){DevJump(0);}
+            if(kb.f8Key.wasPressedThisFrame||kb.digit5Key.wasPressedThisFrame){DevJump(3);}
+            if(kb.f9Key.wasPressedThisFrame||kb.f10Key.wasPressedThisFrame||kb.digit3Key.wasPressedThisFrame){DevJump(1);}
+            if(kb.digit1Key.wasPressedThisFrame){DevJump(-1);}
+            if(kb.digit4Key.wasPressedThisFrame){DevJump(2);}
+            if(kb.digit6Key.wasPressedThisFrame){attempt.DevJumpToSimmer();Render();}
+        }
+#endif
         // Time stands still while a beginner tip is open.
         if(!paused&&!choosing&&!attempt.Terminal){if(!view.TutorialBlocking)attempt.Advance(Time.unscaledDeltaTime);Render();}
         bool cooking=!paused&&!choosing&&!attempt.Terminal&&attempt.Flame>.05&&attempt.Phase>=CookingPhase.HeatPot;
         SavorAudio.SetLoops(cooking&&attempt.AdditionIndex>0&&attempt.Phase<CookingPhase.Simmer,cooking&&attempt.Phase==CookingPhase.Simmer,(float)attempt.Flame);
         if(lastUid!=identity.Uid){lastUid=identity.Uid;view.SetIdentity(lastUid);result.IdentityChanged();}
     }
+#if UNITY_EDITOR
+    public void DevJump(int mode)
+    {
+        if(attempt==null)return;
+        if(choosing){choosing=false;view.ShowMode(false);}
+        if(mode==-1)attempt.DevJumpToSink();
+        else if(mode==0)attempt.DevJumpToFirstCut();
+        else if(mode==1)attempt.DevSkipPreparation();
+        else if(mode==2)attempt.DevJumpToSear();
+        else if(mode==3)attempt.DevFinishCooking();
+        Render();
+    }
+#endif
     private void Render()
     {
         view.Render(attempt,paused,choosing);

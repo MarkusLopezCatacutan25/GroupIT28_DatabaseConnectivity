@@ -8,7 +8,7 @@ using UnityEngine.UI;
 public sealed class CookingFocusView : MonoBehaviour
 {
     private RectTransform overlay,drop,ghostRoot,lid;
-    private Image ghost,container,food;
+    private Image ghost,container,food,lidImage;
     private TMP_Text heading,progress,hint;
     private Slider heat;
     private CookingAttempt model;
@@ -39,7 +39,8 @@ public sealed class CookingFocusView : MonoBehaviour
         steam=PrototypeUI.Rect("FocusedSteam",overlay,0,220,240,150).gameObject.AddComponent<KitchenCueGraphic>();steam.Steam=true;steam.raycastTarget=false;
         drop=PrototypeUI.Rect("PotDropTarget",overlay,0,100,650,340);
         var ring=drop.gameObject.AddComponent<KitchenCueGraphic>();ring.color=new Color(1,.85f,.38f);ring.raycastTarget=false;
-        lid=PrototypeUI.Rect("AnimatedLid",overlay,0,120,700,200);var lidGraphic=lid.gameObject.AddComponent<PotLidGraphic>();lidGraphic.raycastTarget=false;
+        lidImage=art.Draw("AnimatedLid",overlay,art.LidSprite(model?.Recipe),0,120,700,260);lid=lidImage.rectTransform;
+        if(!lidImage.sprite){lidImage.enabled=false;var lidGraphic=lid.gameObject.AddComponent<PotLidGraphic>();lidGraphic.raycastTarget=false;}
         heading=PrototypeUI.Text("FocusHeading",overlay,"",0,330,1300,100,37);heading.color=new Color(1,.94f,.78f);
         progress=PrototypeUI.Text("CookingProgress",overlay,"",0,-230,1300,75,29);progress.color=new Color(1,.94f,.78f);
         hint=PrototypeUI.Text("FocusHint",overlay,"",0,-385,1420,105,27);hint.color=new Color(1,.94f,.78f);
@@ -54,7 +55,7 @@ public sealed class CookingFocusView : MonoBehaviour
         StoveKnobGraphic dial=knobGroup.gameObject.AddComponent<StoveKnobGraphic>();dial.Plate=true;dial.raycastTarget=true;
         knob=PrototypeUI.Rect("StoveKnob",knobGroup,0,0,150,150);knob.gameObject.AddComponent<StoveKnobGraphic>().raycastTarget=false;
         string[] marks={"OFF","LOW","MED","HIGH"};
-        for(int i=0;i<4;i++){float angle=i*60*Mathf.Deg2Rad;TMP_Text mark=PrototypeUI.Text("KnobMark"+i,knobGroup,marks[i],Mathf.Sin(angle)*128,Mathf.Cos(angle)*114,110,34,22);mark.color=new Color(.16f,.08f,.035f);mark.fontStyle=FontStyles.Bold;}
+        for(int i=0;i<4;i++){float angle=i*60*Mathf.Deg2Rad;float mx=Mathf.Sin(angle)*126,my=Mathf.Cos(angle)*116;var pill=PrototypeUI.Panel("KnobMarkBack"+i,knobGroup,mx,my,68,28,new Color(1f,.95f,.84f,.95f));pill.raycastTarget=false;var pe=pill.gameObject.AddComponent<Outline>();pe.effectColor=new Color(.24f,.115f,.055f,.9f);pe.effectDistance=new Vector2(2,-2);TMP_Text mark=PrototypeUI.Text("KnobMark"+i,knobGroup,marks[i],mx,my,68,28,19);mark.color=new Color(.16f,.08f,.035f);mark.fontStyle=FontStyles.Bold;}
         StoveKnobControl turn=knobGroup.gameObject.AddComponent<StoveKnobControl>();turn.CanTurn=()=>interactive&&heatMode&&!Busy;turn.Changed=v=>{heat.SetValueWithoutNotify(v);flame(v);};
         heading.fontStyle=progress.fontStyle=hint.fontStyle=FontStyles.Bold;
         ghostRoot=PrototypeUI.Rect("IngredientGhostRoot",design,0,0,1800,1000);ghost=art.Draw("DraggedIngredient",ghostRoot,null,0,0,260,210);PreparationLessonView.HoldingHand(ghost.rectTransform);ghostRoot.gameObject.SetActive(false);overlay.gameObject.SetActive(false);
@@ -73,17 +74,18 @@ container.color=CookingVesselPresentation.VesselTint(model);
         Layout(heatMode);FitToVessel();contents.Render(model);
         flameGraphic.Level=(float)model.Flame;knobGroup.gameObject.SetActive(heatMode);knob.localRotation=Quaternion.Euler(0,0,-180*(float)model.Flame);
         heading.text=heatMode?"TURN THE STOVE KNOB":"ADD TO THE "+model.Recipe.Container;
-        progress.text=heatMode?"HEAT "+Mathf.RoundToInt((float)model.Heat)+" / 110\nKeep it between 60 and 85":"HEAT INDEX "+Mathf.RoundToInt((float)model.Heat)+" / 110   |   Target 60-85";
+        progress.text=heatMode?"HEAT "+Mathf.RoundToInt((float)model.Heat)+" / 110\nTarget: 60 - 85":"HEAT "+Mathf.RoundToInt((float)model.Heat)+" / 110   |   Target: 60 - 85";
         hint.text=heatMode?"Hold the knob and turn it to the right.\nOFF is at the top. HIGH is at the bottom.\nWatch the flame grow under the pot.":"Release the ingredient inside the highlighted opening. Drop outside to return it.";
     }
+    private void Update(){if(overlay&&overlay.gameObject.activeSelf&&contents!=null)contents.TickFade(Time.unscaledDeltaTime);}
     // Heat view zooms in on the stove front so its knob and burner flame are both in view.
     private void Layout(bool heatView)
     {
         if(laidOut&&heatLayout==heatView)return;laidOut=true;heatLayout=heatView;
         if(heatView)
         {
-            Place(stove.rectTransform,0,-40,1150,688);Place(container.rectTransform,8,186,460,309);
-            Place(bubbles.rectTransform,8,232,227,81);Place(steam.rectTransform,8,294,133,84);flameGraphic.Size=.78f;
+            Place(stove.rectTransform,0,-40,1150,688);Place(container.rectTransform,8,70,460,309);
+            Place(bubbles.rectTransform,8,116,227,81);Place(steam.rectTransform,8,178,133,84);flameGraphic.Size=.78f;
             knobGroup.anchoredPosition=new Vector2(7,-279);knobGroup.localScale=Vector3.one*.885f;
             Place(heading.rectTransform,-735,-95,300,70);heading.fontSize=26;Place(hint.rectTransform,-735,-235,300,210);hint.fontSize=20;
             Place(progress.rectTransform,735,-235,300,150);progress.fontSize=25;
@@ -92,7 +94,7 @@ container.color=CookingVesselPresentation.VesselTint(model);
         {
             Place(stove.rectTransform,0,-80,1400,700);Place(container.rectTransform,0,20,850,570);
             Place(bubbles.rectTransform,0,105,420,150);Place(steam.rectTransform,0,220,240,150);flameGraphic.Size=1;
-            Place(heading.rectTransform,0,330,1300,100);heading.fontSize=37;Place(hint.rectTransform,0,-385,1420,105);hint.fontSize=27;
+            Place(heading.rectTransform,0,330,1300,100);heading.fontSize=37;Place(hint.rectTransform,0,-372,1420,100);hint.fontSize=27;
             Place(progress.rectTransform,0,-300,1300,60);progress.fontSize=29;
         }
         heatPlates.gameObject.SetActive(heatView);
@@ -112,7 +114,9 @@ container.color=CookingVesselPresentation.VesselTint(model);
     public RectTransform BeginIngredient(string id)
     {
         if(!interactive||Busy)return null;
-        dragging=true;heatMode=false;overlay.gameObject.SetActive(true);heat.gameObject.SetActive(false);drop.gameObject.SetActive(true);lid.gameObject.SetActive(!model.Recipe.UsesWok);lid.anchoredPosition=new Vector2(0,120);lid.localRotation=Quaternion.identity;
+        dragging=true;heatMode=false;overlay.gameObject.SetActive(true);heat.gameObject.SetActive(false);drop.gameObject.SetActive(true);
+        if(lidImage){lidImage.sprite=art.LidSprite(model.Recipe);lidImage.enabled=lidImage.sprite!=null;}
+        lid.gameObject.SetActive(!model.Recipe.UsesWok);lid.anchoredPosition=new Vector2(0,120);lid.localRotation=Quaternion.identity;
         ghost.sprite=art.IngredientSprite(id,true);ghostRoot.gameObject.SetActive(true);ghostRoot.SetAsLastSibling();
         if(animation!=null)StopCoroutine(animation);animation=StartCoroutine(LiftLid());return ghost.rectTransform;
     }
@@ -127,19 +131,24 @@ container.color=CookingVesselPresentation.VesselTint(model);
     {
         transferring=true;lid.gameObject.SetActive(false);
         Vector2 to=ghostRoot.InverseTransformPoint(drop.position);
-        bool liquid=id=="vinegar"||id=="broth"||id=="soy";
+        bool liquid=id=="oil"||id=="vinegar"||id=="broth"||id=="tomato_sauce"||id=="soy"||id=="egg";
         if(liquid)
         {
-            // Liquids are tipped over the container and poured instead of dropped in.
-            // A bottle tips to the right of its neck; the broth pan tips away from its handle.
-            bool pan=id=="broth";bool streamArt=pour.sprite,splashArt=splash.sprite;
-            Vector2 above=to+(pan?new Vector2(95,290):new Vector2(-115,265)),mouth=pan?new Vector2(-93,-81):new Vector2(100,-28);
-            float tilt=pan?55:-105,length=pan?215:235;
-            Color tone=id=="vinegar"?new Color(.98f,.93f,.66f):pan?new Color(.86f,.58f,.25f):new Color(.34f,.17f,.09f);
+            // Liquids and beaten egg are tipped over the container and poured instead of dropped in.
+            // A bottle tips to the right of its neck; a bowl or broth pan tips toward its left rim.
+            bool pan=id=="broth",bowl=id=="tomato_sauce"||id=="egg";
+            Sprite eggStream=id=="egg"?art.Loose("EggPourStream"):null;
+            Sprite prevPour=pour.sprite;
+            if(eggStream)pour.sprite=eggStream;
+            bool streamArt=pour.sprite,splashArt=splash.sprite&&!eggStream;
+            Vector2 above=to+(pan?new Vector2(95,290):bowl?new Vector2(84,270):new Vector2(-115,265));
+            Vector2 mouth=pan?new Vector2(-93,-81):bowl?new Vector2(-84,-67):new Vector2(100,-28);
+            float tilt=pan?55:bowl?52:-105,length=pan||bowl?215:235;
+            Color tone=id=="oil"?new Color(.98f,.84f,.24f):id=="vinegar"?new Color(.98f,.93f,.66f):pan?new Color(.86f,.58f,.25f):id=="tomato_sauce"?new Color(.86f,.22f,.14f):id=="egg"?Color.white:new Color(.34f,.17f,.09f);
             for(float t=0;t<1;t+=Time.unscaledDeltaTime*3.5f){ghost.rectTransform.anchoredPosition=Vector2.Lerp(from,above,Mathf.SmoothStep(0,1,t));yield return null;}
             ghost.rectTransform.anchoredPosition=above;
-            pour.color=streamArt?tone:new Color(tone.r,tone.g,tone.b,.88f);
-            pour.rectTransform.anchoredPosition=above+mouth;pour.rectTransform.sizeDelta=streamArt?new Vector2(56,length):new Vector2(16,0);
+            pour.color=eggStream?Color.white:streamArt?tone:new Color(tone.r,tone.g,tone.b,.88f);
+            pour.rectTransform.anchoredPosition=above+mouth;pour.rectTransform.sizeDelta=streamArt?new Vector2(eggStream?72:56,length):new Vector2(16,0);
             if(streamArt){pour.fillOrigin=(int)Image.OriginVertical.Top;pour.fillAmount=0;}
             pour.gameObject.SetActive(true);
             if(splashArt){splash.rectTransform.anchoredPosition=to+new Vector2(0,-15);splash.color=new Color(tone.r,tone.g,tone.b,0);splash.gameObject.SetActive(true);}
@@ -152,7 +161,7 @@ container.color=CookingVesselPresentation.VesselTint(model);
                 if(splashArt){splash.rectTransform.localScale=Vector3.one*Mathf.Lerp(.35f,1,Mathf.Clamp01((t-.3f)*2.2f));splash.color=new Color(tone.r,tone.g,tone.b,Mathf.Clamp01((t-.3f)*4)*Mathf.Clamp01((1.05f-t)*4));}
                 yield return null;
             }
-            pour.gameObject.SetActive(false);splash.gameObject.SetActive(false);ghost.rectTransform.localRotation=Quaternion.identity;
+            pour.gameObject.SetActive(false);pour.sprite=prevPour;splash.gameObject.SetActive(false);ghost.rectTransform.localRotation=Quaternion.identity;
         }
         else
         {
@@ -171,8 +180,10 @@ container.color=CookingVesselPresentation.VesselTint(model);
 [RequireComponent(typeof(CanvasRenderer))]
 public sealed class PotLidGraphic : MaskableGraphic
 {
-    protected override void OnPopulateMesh(VertexHelper m){m.Clear();Ellipse(m,Vector2.zero,340,80,new Color(.35f,.13f,.04f));Ellipse(m,new Vector2(0,10),310,70,new Color(.69f,.32f,.14f));Ellipse(m,new Vector2(0,48),62,28,new Color(.35f,.13f,.04f));Ellipse(m,new Vector2(0,55),48,24,new Color(.75f,.39f,.18f));}
-    private void Ellipse(VertexHelper m,Vector2 c,float rx,float ry,Color color){for(int i=0;i<48;i++){int k=m.currentVertCount;float a=i*Mathf.PI*2/48,b=(i+1)*Mathf.PI*2/48;m.AddVert(c,color,Vector2.zero);m.AddVert(c+new Vector2(Mathf.Cos(a)*rx,Mathf.Sin(a)*ry),color,Vector2.zero);m.AddVert(c+new Vector2(Mathf.Cos(b)*rx,Mathf.Sin(b)*ry),color,Vector2.zero);m.AddTriangle(k,k+1,k+2);}}
+    // Drawn for a 700 x 200 box and scaled to the actual box, so the same lid fits the close-up and the kitchen pan.
+    protected override void OnPopulateMesh(VertexHelper m){m.Clear();Rect r=rectTransform.rect;fx=r.width/700f;fy=r.height/200f;Ellipse(m,Vector2.zero,340,80,new Color(.35f,.13f,.04f));Ellipse(m,new Vector2(0,10),310,70,new Color(.69f,.32f,.14f));Ellipse(m,new Vector2(0,48),62,28,new Color(.35f,.13f,.04f));Ellipse(m,new Vector2(0,55),48,24,new Color(.75f,.39f,.18f));}
+    private float fx=1,fy=1;
+    private void Ellipse(VertexHelper m,Vector2 c,float rx,float ry,Color color){c=new Vector2(c.x*fx,c.y*fy);rx*=fx;ry*=fy;for(int i=0;i<48;i++){int k=m.currentVertCount;float a=i*Mathf.PI*2/48,b=(i+1)*Mathf.PI*2/48;m.AddVert(c,color,Vector2.zero);m.AddVert(c+new Vector2(Mathf.Cos(a)*rx,Mathf.Sin(a)*ry),color,Vector2.zero);m.AddVert(c+new Vector2(Mathf.Cos(b)*rx,Mathf.Sin(b)*ry),color,Vector2.zero);m.AddTriangle(k,k+1,k+2);}}
 }
 
 // Stove flame that grows with the heat setting. Presentation only.

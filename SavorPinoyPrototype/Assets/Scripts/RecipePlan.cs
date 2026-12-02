@@ -38,7 +38,7 @@ public sealed class RecipePlan
             default:return "";
         }
     }
-    private static string Groups(string go,string grow,string glow)=>"<color=#B8860B><b>GO</b></color> "+go+"\n<color=#B22222><b>GROW</b></color> "+grow+"\n<color=#2E7D32><b>GLOW</b></color> "+glow;
+    private static string Groups(string go,string grow,string glow)=>"<color=#E0A800><b>GO</b></color> "+go+"\n<color=#B22222><b>GROW</b></color> "+grow+"\n<color=#2E7D32><b>GLOW</b></color> "+glow;
     public static string Name(string id)
     {
         switch(id)
@@ -60,12 +60,13 @@ public sealed class RecipePlan
     private static readonly PreparationStep SliceOnion=Cut("slice_onion","onion","SLICE THE ONION","Keep the halved onion flat-side down, tuck fingertips back and slice evenly along the guide.");
     private static readonly PreparationStep CleanAfterMeat=Gesture("clean_after_meat","hands","CLEAN AFTER RAW MEAT","Drag the cleaning kit to the sink. In a real kitchen wash hands, knife and board thoroughly before touching cooked food.",1,"SINK");
     private static readonly PreparationStep BeatEgg=Gesture("beat_egg","egg","BEAT THE EGG","Drag the egg to the mixing bowl. Crack it on a flat surface, then beat until the yolk and white are mixed.",1,"MIXING BOWL");
+    private static readonly PreparationStep PrepareBroth=Gesture("prepare_broth","broth","PREPARE & SIMMER THE BROTH","Drag the broth pot to the simmer station. In a real kitchen, simmer pork bones and aromatics for 30-45 minutes until rich and flavorful.",1,"BROTH STATION");
 
     public static readonly RecipePlan Batangas=new RecipePlan("Batangas_AdoboSaDilaw","Batangas","Adobo sa Dilaw","PALAYOK",false,
         "Turmeric gives this selected Batangas adobo variant its golden color. Recipes vary between households. This lesson uses boneless chicken for beginner portioning. Game heat and seconds are abstract; real chicken requires a food thermometer reading of 74 C / 165 F.",
         new[]{"garlic","turmeric","chicken","soy"},"soy",new[]{"oil","garlic","turmeric","chicken","vinegar","salt","pepper"},4,false,
         "SEAR","Sear the chicken at heat 60-85 for 4 simulated seconds, then add the native vinegar.",
-        "SIMMER","Simulated vinegar simmer. Real chicken must reach 74 C / 165 F using a food thermometer.",
+        "SIMMER","Simmer the vinegar at heat 60-85. Real chicken must reach 74 C / 165 F using a food thermometer.",
         "Premature stirring: leave this recipe's initial vinegar simmer unstirred. -500 points.","batangas_prep_v3","chicken",
         new[]{Hands,Separate,PeelGarlic,GarlicCut,
         Gesture("wash_turmeric","turmeric","CLEAN THE TURMERIC","Drag the turmeric to the sink. In a real kitchen, scrub it under running water before peeling.",1,"SINK"),
@@ -78,32 +79,33 @@ public sealed class RecipePlan
     public static readonly RecipePlan Lomi=new RecipePlan("Batangas_Lomi","Batangas","Lomi Batangas","KAWALI",true,
         "Lomi became a signature dish of Lipa, Batangas, where a family panciteria began serving it in 1968. Batangas lomi uses thick miki egg noodles in a thick broth and, unlike many other versions, traditionally has no vegetables. A beaten egg is stirred in just before serving. Game heat and seconds are abstract; in a real kitchen cook pork until no pink remains.",
         new[]{"garlic","onion","pork","vegetables"},"vegetables",new[]{"oil","garlic","onion","pork","broth","salt","pepper","msg","noodles","egg"},4,true,
-        "SAUTE","Saute the pork at heat 60-85 for 4 simulated seconds, then add the broth.",
-        "SIMMER","Simmer so the noodles cook and the egg sets in the thick broth. Simulated progress.",
+        "SAUTE","Saute and stir with the sandok at heat 60-85 for 4 seconds, then add the broth.",
+        "SIMMER","Simmer so the noodles cook and the egg sets in the thick broth.",
         "","batangas_lomi_v1","pork",
         new[]{Hands,Separate,PeelGarlic,GarlicCut,PeelOnion,SliceOnion,
         Gesture("meat_board_pork","pork","USE A SEPARATE MEAT BOARD","Drag the raw-meat board to the station. Keep raw pork away from prepared vegetables."),
         Cut("slice_pork","pork","SLICE THE PORK","Lay the pork flat on the meat board. Keep fingertips curled back and cut thin, even strips along the guide."),
-        CleanAfterMeat,BeatEgg});
+        CleanAfterMeat,PrepareBroth,BeatEgg});
 
     public static readonly RecipePlan Quezon=new RecipePlan("Quezon_PancitHabhab","Quezon","Pancit Habhab","WOK",true,
         "Pancit Habhab is associated with Lucban, Quezon and traditionally served on banana leaves. This prototype demonstrates a simplified vegetable adaptation, not the complete traditional meat recipe. Prepare with instructor supervision and use the noodle package's cooking directions in a real kitchen.",
         new[]{"garlic","onion","vegetables","noodles"},null,new[]{"oil","garlic","onion","vegetables","broth","salt","pepper","msg","noodles"},4,true,
-        "STIR-FRY","Stir-fry the vegetables at heat 60-85 for 4 simulated seconds, then add the broth.",
-        "SIMMER","Cook noodles in broth. Simulated progress; follow real package directions outside the game.",
+        "STIR-FRY","Stir-fry and stir with the sandok at heat 60-85 for 4 seconds, then add the broth.",
+        "SIMMER","Cook noodles in broth. Follow real package directions outside the game.",
         "","quezon_habhab_v2","noodles",
         new[]{Hands,Separate,PeelGarlic,GarlicCut,PeelOnion,SliceOnion,
         Gesture("wash_vegetables","vegetables","WASH THE VEGETABLES","Drag the carrot and cabbage to the sink. Rinse produce under running water before cutting.",1,"SINK"),
         Gesture("peel_carrot","carrot","TRIM AND PEEL THE CARROT","First swipe removes the leafy top. Second swipe peels the skin. Peel away from your supporting hand.",2),
         Cut("plank_carrot","carrot","SLICE CARROT INTO PLANKS","Use a stable flat carrot section, with supporting fingertips curled back. Make thin, even planks along the guide."),
         Cut("slice_carrot","carrot_planks","CUT CARROT PLANKS INTO STRIPS","Lay the flat planks securely on the board. Slice into narrow strips, keeping fingertips behind the blade."),
-        Cut("shred_cabbage","cabbage","SHRED THE CABBAGE","Use a stable cabbage wedge on its flat side. Curl fingertips back and make thin slices along the guide.")});
+        Cut("shred_cabbage","cabbage","SHRED THE CABBAGE","Use a stable cabbage wedge on its flat side. Curl fingertips back and make thin slices along the guide."),
+        PrepareBroth});
 
     public static readonly RecipePlan Hardinera=new RecipePlan("Quezon_Hardinera","Quezon","Hardinera","KAWALI",true,
         "Hardinera is a fiesta dish from Lucban, Quezon. Diced pork is cooked in tomato sauce, topped with bell pepper and egg, and steamed in a llanera, the oval tin mold also used for leche flan. This lesson simplifies the recipe; real hardinera is steamed for about an hour until firm.",
         new[]{"pork","onion","bellpepper","egg"},null,new[]{"oil","onion","pork","tomato_sauce","salt","pepper","bellpepper","egg"},3,false,
         "SAUTE","Saute the pork at heat 60-85 for 4 simulated seconds, then add the tomato sauce.",
-        "STEAM","Steam the filled llanera until set. Simulated progress; real hardinera steams for about an hour.",
+        "STEAM","Steam the filled llanera until set; real hardinera steams for about an hour.",
         "Leave the llanera undisturbed while it steams. -500 points.","quezon_hardinera_v1","pork",
         new[]{Hands,PeelOnion,
         Cut("dice_onion","onion","DICE THE ONION","Keep the halved onion flat-side down, tuck fingertips back and cut small, even pieces along the guide."),
@@ -125,6 +127,26 @@ public sealed class RecipePlan
             case "Quezon_PancitHabhab":return simmer?5:5;
             case "Quezon_Hardinera":return simmer?45:5;
             default:return simmer?15:5;
+        }
+    }
+    public static string RealIngredientTime(string id)
+    {
+        switch(id)
+        {
+            case "oil":return "~30 sec to warm";
+            case "garlic":return "~30-45 sec until fragrant";
+            case "onion":return "~1-2 min until translucent";
+            case "turmeric":return "~1 min to sauté";
+            case "chicken":return "~4-5 min to brown";
+            case "pork":return "~3-5 min to brown";
+            case "vegetables":return "~2-3 min crisp-tender";
+            case "broth":return "~2-3 min to boil (30-45 min stock)";
+            case "vinegar":return "~2 min to heat (unstirred)";
+            case "tomato_sauce":return "~3-4 min to simmer";
+            case "noodles":return "~3-5 min until tender";
+            case "egg":return "~30-60 sec while stirring";
+            case "bellpepper":return "~1-2 min";
+            default:return "~15-30 sec to season";
         }
     }
 }

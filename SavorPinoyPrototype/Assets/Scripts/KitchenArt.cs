@@ -44,13 +44,32 @@ public sealed class KitchenArt : MonoBehaviour
     {
         if(recipe.Id=="Batangas_Lomi")return Or(Loose("DishLomi"),Atlas(9));
         if(recipe.Id=="Quezon_Hardinera")return Or(Loose("DishHardinera"),Loose("Llanera"));
-        if(!recipe.IsHabhab)return PlatedDish?PlatedDish:Loose("DishAdobo");
-        if(cache.TryGetValue("habhab_display",out Sprite hit))return hit;
-        var source=Atlas(11);if(!source)return null;
-        // Exclude transparent atlas gutters through a native sprite rectangle, keeping PNG intact.
-        Rect r=source.rect;r.y+=r.height*.36f;r.width*=.98f;r.height*=.61f;
-        var sprite=Sprite.Create(source.texture,r,new Vector2(.5f,.5f),100,0,SpriteMeshType.FullRect);cache["habhab_display"]=sprite;slices.Add(sprite);return sprite;
+        if(recipe.IsHabhab)return Or(Loose("DishHabhab"),Atlas(11));
+        return PlatedDish?PlatedDish:Loose("DishAdobo");
     }
+    public Sprite CookedSprite(RecipePlan recipe)
+    {
+        switch(recipe?.Id)
+        {
+            case "Batangas_AdoboSaDilaw":return Loose("CookedAdobo");
+            case "Batangas_Lomi":return Loose("CookedLomi");
+            case "Quezon_PancitHabhab":return Loose("CookedHabhab");
+            case "Quezon_Hardinera":return Loose("CookedHardinera");
+            default:return Loose("CookedAdobo");
+        }
+    }
+    public Sprite ScoopSprite(RecipePlan recipe)
+    {
+        switch(recipe?.Id)
+        {
+            case "Batangas_AdoboSaDilaw":return Loose("ScoopAdobo");
+            case "Batangas_Lomi":return Loose("ScoopLomi");
+            case "Quezon_PancitHabhab":return Loose("ScoopHabhab");
+            case "Quezon_Hardinera":return Loose("ScoopHardinera");
+            default:return Loose("ScoopAdobo");
+        }
+    }
+    public Sprite LidSprite(RecipePlan recipe)=>Loose(recipe!=null&&recipe.UsesWok?"LidKawali":"LidPalayok");
     public Sprite IngredientSprite(string id,bool prepared)
     {
         switch(id){case "garlic":return prepared?(PreparedGarlic?PreparedGarlic:Atlas(1)):Atlas(1);case "turmeric":return prepared?PreparedTurmeric:Turmeric;case "chicken":return Atlas(prepared?8:7);case "onion":return prepared?Detail(0):Atlas(2);case "vegetables":return Atlas(prepared?6:4);case "carrot":return prepared?Atlas(5):Or(Loose("CarrotPeeled"),Atlas(4));case "carrot_planks":return prepared?Atlas(5):Detail(1);case "cabbage":return prepared?Atlas(6):Detail(2);case "noodles":return Atlas(9);case "broth":return Or(Loose("BrothPan"),Slice("soy"));case "vinegar":return Or(Loose("VinegarBottle"),Slice("soy"));case "soy":return Or(Loose("SoyBottle"),Slice("soy"));

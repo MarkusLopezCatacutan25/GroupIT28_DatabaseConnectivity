@@ -35,13 +35,14 @@ public sealed class AdminDashboard : MonoBehaviour
     private void Build(RectTransform panel)
     {
         root=panel;ScreenFit.Attach(root,1920,1080,true);
-        PrototypeUI.Panel("AdminEdge",root,0,0,1780,980,Edge).raycastTarget=false;PrototypeUI.Panel("AdminCard",root,0,0,1764,964,Parchment).raycastTarget=false;
-        var title=PrototypeUI.Text("AdminTitle",root,"ADMIN DASHBOARD  (read-only)",0,440,1500,64,40);title.fontStyle=FontStyles.Bold;title.color=Ink;
-        status=PrototypeUI.Text("AdminStatus",root,"",0,-440,1500,44,24);status.color=new Color(.55f,.19f,.08f);status.fontStyle=FontStyles.Bold;
-        PrototypeUI.Button("AdminClose",root,"Close",760,440,200,64,Close);
+        PrototypeUI.Panel("AdminWood",root,0,0,1800,1000,new Color(.33f,.17f,.07f)).raycastTarget=false;
+        PrototypeUI.Panel("AdminEdge",root,0,0,1776,976,Edge).raycastTarget=false;PrototypeUI.Panel("AdminCard",root,0,0,1760,960,Parchment).raycastTarget=false;
+        var title=PrototypeUI.Text("AdminTitle",root,"ADMIN DASHBOARD  (read-only)",0,435,1500,64,40);title.fontStyle=FontStyles.Bold;title.color=Ink;
+        status=PrototypeUI.Text("AdminStatus",root,"",0,-435,1500,44,24);status.color=new Color(.55f,.19f,.08f);status.fontStyle=FontStyles.Bold;
+        PrototypeUI.Button("AdminClose",root,"Close",750,435,200,64,Close);
 
         login=PrototypeUI.Rect("AdminLogin",root,0,20,900,520);
-        var info=PrototypeUI.Text("AdminInfo",login,"Instructor sign-in. Use the admin email and password created in the Firebase console.",0,200,860,90,26);info.color=Ink;
+        var info=PrototypeUI.Text("AdminInfo",login,"Instructor access. Sign in with your assigned instructor email and password.",0,200,860,90,26);info.color=Ink;info.fontStyle=FontStyles.Bold;
         Label(login,"Email",0,110);email=PrototypeUI.Input("AdminEmail",login,0,60,700,72);email.characterLimit=120;email.contentType=TMP_InputField.ContentType.EmailAddress;SetPlaceholder(email,"admin@example.com");
         Label(login,"Password",0,-20);password=PrototypeUI.Input("AdminPassword",login,0,-70,700,72);password.characterLimit=64;password.contentType=TMP_InputField.ContentType.Password;password.inputType=TMP_InputField.InputType.Password;SetPlaceholder(password,"Password");
         PrototypeUI.Button("AdminSignIn",login,"Sign in",0,-180,420,80,()=>_=SignIn());
